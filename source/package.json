@@ -1,8 +1,8 @@
 {
   "name": "field-command",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "private": true,
-  "description": "Historical battle sandbox with terrain, morale, fatigue and up to 100,000 rendered soldiers",
+  "description": "Six historical battles from either side, with terrain, morale, fatigue, sound and up to 100,000 rendered soldiers",
   "scripts": {
     "test": "node test-terrain.cjs && node test-engine.cjs && node test-audio.cjs && node test-renderer.cjs && node test-app.cjs",
     "test:browser": "node test-ui.cjs",

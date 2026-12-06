@@ -1,3 +1,13 @@
+# Verification record — version 0.4
+
+- `npm test` passes: terrain, engine, audio, renderer contract, and the JSDOM app harness (sixteen groups). New engine checks: all six battles to a result at 100,000 soldiers, each from both sides, deployment rules on every field, reinforcements inert until 2:30 and 3:35 at Waterloo, later waves holding until their time, longbows and stakes, and the dusk rule. New app groups: commanding the other army, deployment by drag, the guided battle played through to a win, and the three later battles.
+- `node test-ui.cjs` passes in headless Chromium with WebGL on SwiftShader: everything in the 0.3 list plus the guide offer, steps, skip, and remembered choice; sound start, mute, and an offline render of every call and effect with level checks; six battle cards; Waterloo with three formations still marching; Agincourt with six staked formations; deployment drag and turn; switching sides.
+- The guided battle was played with real clicks in Chromium: victory at about 201 s, with the two automatic pauses, and again on a 390×844 touch viewport.
+- Scripted battles for balance, both sides, three difficulties at 10,000 soldiers and the default difficulty at 100,000. Each army in the three new battles has at least one plan that wins at every level tested. Giving no orders loses at Waterloo from either side and as the French at Agincourt (on the clock); it wins as the English at Agincourt, which is the point of that battle, and sometimes at Gaugamela against the cautious opponent. Examples at 100,000 on the default difficulty: Macedon pressing wins Gaugamela in about 152 s and Persia in about 135 s; the English win Agincourt by standing (427 s) or pressing once the French arrive (243 s), and the French win only by going through the woods (179 s); at Waterloo the French win by pressing before the Prussians arrive (275 s) and the Allies by pressing after (215 s).
+- Screenshots were inspected for each new battle at deployment and mid-battle, the Prussian arrival, planted and abandoned stakes, and close views of a melee with and without the contact line, in WebGL and in the Canvas fallback.
+
+Not verified: frame rate on real GPUs (software GL gave 28–58 FPS here), browsers other than Chromium, touch gestures on a physical device, and how the sound actually sounds (only signal levels were checked). The three Britannica source links could not be opened from the build environment.
+
 # Verification record — version 0.3
 
 - `npm test` passes: terrain, engine, renderer contract, and the JSDOM app harness. The app harness gained two groups (twelve in total): right-click orders, queued orders, facing drags, control groups, same-arm selection and hover tips; and a full battle through to the after-action card.

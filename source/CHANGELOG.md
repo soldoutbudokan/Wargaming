@@ -1,3 +1,36 @@
+# 0.4.0 — Six battles, either side, and a way in
+
+Sound
+
+- All sound is synthesised in the browser: marching, melee, volleys, cannon, cavalry, horn and drum calls for routs, rallies, arrivals, a fallen general, a collapse, and the result, and a low bed that follows the fighting. Nothing is downloaded. Sound starts on the first click and **M** or the speaker button turns it off.
+- Sounds are placed by where they happen on screen and fall silent when paused, off screen, or scrubbing a replay.
+
+Either army
+
+- Every battle can be fought from the other side: Rome at Cannae, the English at Hastings, the Allies at Austerlitz. The briefing, the notes, the objective, and the colours follow the army you command.
+- The opponent has a plan for each army it may be given, including the historical one (Hannibal's envelopment, Harold's shield wall, Napoleon's stroke at the Pratzen).
+
+Deployment
+
+- Before the first shot, drag formations anywhere inside a marked zone and right-drag to turn them. The zone stops short of the enemy; water, overlaps, and ground outside it are refused, and the outline shows why.
+- Changing formation before the battle costs no cohesion. Deployment is recorded, so replays start from your own line.
+
+Guided first battle
+
+- First-time players are offered a ten-step guided Cannae: select, move, face, hold the centre, send the cavalry, close the wings. The battle pauses itself at the two moments that matter. The steps check what you did, not what you clicked.
+- The guide uses a gentler opponent, can be skipped at any step, and is offered once. It stays available in the field guide.
+
+Three more battles
+
+- **Gaugamela, 331 BCE.** A wide plain with both flanks open. The Persian line commits in waves; the Companions wait for the gap.
+- **Agincourt, 1415.** Longbows with more reach and more arrows, a ploughed field that slows everything to a third of its pace, and stakes that blunt a mounted charge from the front for as long as the archers stay behind them. Stakes are drawn on the field and stay where they were planted.
+- **Waterloo, 1815.** Two farms, a ridge, and a timetable: Prussian corps arrive at 2:30 and 3:35. Until then they cannot be seen, hit, or ordered, and their cards show the arrival time.
+- Where one army had to break the other (the French at Agincourt and at Waterloo), the end of the day is a defeat for that army.
+
+Soldiers in contact
+
+- In close views, enemy formations that touch share a line through the middle of the overlap. Soldiers who would cross it crowd up behind it instead of walking through the other side.
+
 # 0.3.0 — Battles worth fighting, a field worth looking at
 
 Gameplay
