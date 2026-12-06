@@ -35,6 +35,19 @@ const assert = require('node:assert/strict');
   await page.mouse.click(destination.x,destination.y,{button:'right'});
   await page.click('#play-button'); await page.waitForTimeout(1300);
   assert.ok(await page.evaluate(()=>fieldCommand.engine.time)>0.7);
+  const sound=await page.evaluate(()=>({ready:fieldCommand.audio.ready,state:fieldCommand.audio.ctx.state,played:fieldCommand.audio.played,on:fieldCommand.soundOn}));
+  assert.equal(sound.ready,true);assert.equal(sound.on,true);assert.ok(sound.played>0,'the opening call sounds');
+  await page.keyboard.press('m');assert.equal(await page.evaluate(()=>fieldCommand.soundOn),false);assert.equal(await page.evaluate(()=>fieldCommand.audio.muted),true);
+  await page.click('#sound-toggle');assert.equal(await page.evaluate(()=>fieldCommand.soundOn),true);
+  // Render real audio offline: every call and effect must be audible, finite and unclipped.
+  const rendered=await page.evaluate(async()=>{const view={cx:900,cy:600,halfW:900,halfH:600},out=[];
+    const render=async(label,style,play)=>{const ctx=new OfflineAudioContext(2,44100*3,44100),a=new BattleAudio({context:ctx});a.setStyle(style);play(a);
+      const data=(await ctx.startRendering()).getChannelData(0);let peak=0,bad=0;for(const v of data){if(!Number.isFinite(v))bad++;peak=Math.max(peak,Math.abs(v));}out.push({label,peak,bad});};
+    for(const name of Object.keys(BattleAudio.CALLS))for(const style of ['horn','bugle'])await render(style+' '+name,style,a=>a.cue(name,.05));
+    for(const type of ['arrow','musket','cannon','impact'])await render(type,'horn',a=>a.effect({type,x:900,y:600,w:120},view,1,.05));
+    await render('melee and hooves','horn',a=>a.update({time:5,active:true,effects:[],view,formations:[{id:0,count:900,x:900,y:600,engaged:1,status:'attacking',type:'infantry'},{id:1,count:400,x:800,y:600,status:'moving',type:'cavalry'}]}));
+    return out;});
+  for(const r of rendered){assert.equal(r.bad,0,r.label);assert.ok(r.peak>.02&&r.peak<1,`${r.label} peak ${r.peak}`);}
   assert.ok(await page.evaluate(()=>fieldCommand.engine.formations[0].y)<790);
   await page.click('#play-button');
   const pausedTime=await page.evaluate(()=>fieldCommand.engine.time);
@@ -70,6 +83,6 @@ const assert = require('node:assert/strict');
   await page.click('#open-sidebar');await page.click('#scenario-picker');await page.locator('.scenario-option').nth(1).click();
   assert.equal(await page.evaluate(()=>fieldCommand.engine.scenarioId),'hastings');
   assert.deepEqual(errors,[]);
-  console.log(JSON.stringify({passed:true,renderer,checks:'load, 100k draw count, selection, movement, right-click orders, facing drag, hover tip, pause, hold, formations, select all, replay end restart/scrub/return, zoom, scenarios, notes, mobile flag selection, overflow, runtime errors'},null,2));
+  console.log(JSON.stringify({passed:true,renderer,checks:'load, 100k draw count, selection, movement, right-click orders, facing drag, hover tip, sound start/mute and offline audio render, pause, hold, formations, select all, replay end restart/scrub/return, zoom, scenarios, notes, mobile flag selection, overflow, runtime errors'},null,2));
   await browser.close();
 })().catch(error=>{console.error(error);process.exit(1);});

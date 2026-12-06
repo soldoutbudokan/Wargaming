@@ -19,7 +19,9 @@
     cavalry: '<path d="m7 21 1-6-3-3 3-6 4-1 2-3 1 4 4 5v10H7Z"/><path d="m8 9 3 2M12 6l-1 3M11 21v-5l3-4"/>',
     archers: '<path d="M7 2c14 5 14 15 0 20l4-10-4-10ZM3 12h18m-4-4 4 4-4 4"/>',
     musket: '<path d="m4 21 4-4-2-2 3-4 3 1L20 3m-8 9 2 2 7-9M3 18l3 3M9 11l3 3"/>',
-    artillery: '<circle cx="8" cy="17" r="4"/><path d="m3 11 16-6 2 4-15 6m5 3 9 3M8 13v8m-4-4h8"/>'
+    artillery: '<circle cx="8" cy="17" r="4"/><path d="m3 11 16-6 2 4-15 6m5 3 9 3M8 13v8m-4-4h8"/>',
+    sound: '<path d="M4 9v6h4l5 4V5L8 9H4Z"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/>',
+    mute: '<path d="M4 9v6h4l5 4V5L8 9H4Z"/><path d="m17 9.5 5 5m0-5-5 5"/>'
   };
   const icon = name => `<svg viewBox="0 0 24 24" aria-hidden="true">${paths[name] || paths.infantry}</svg>`;
   document.querySelectorAll('[data-icon]').forEach(el => el.innerHTML = icon(el.dataset.icon));
@@ -28,6 +30,13 @@
   let renderer;
   try { renderer = new BattleRenderer(map); }
   catch (error) { map.innerHTML = '<p style="padding:40px">The battlefield could not start. Please try a browser with Canvas support.</p>'; console.error(error); return; }
+  // Sound is synthesised; it starts on the first click or key press, as browsers require.
+  const audio = window.BattleAudio ? new BattleAudio() : null;
+  const stored = (key, fallback) => { try { return localStorage.getItem(key) ?? fallback; } catch (error) { return fallback; } };
+  const store = (key, value) => { try { localStorage.setItem(key, value); } catch (error) { /* private browsing */ } };
+  let soundOn = stored('fc-sound', 'on') !== 'off';
+  if (audio) audio.setMuted(!soundOn);
+  const cue = name => { if (audio) audio.cue(name); };
   let engine, scenario, running = false, started = false, speed = 1;
   const RECORD_INTERVAL = .25;
   let selected = new Set(), snapshots = [], nextSnapshot = RECORD_INTERVAL;
@@ -99,6 +108,7 @@
     const start = lastEvent ? events.indexOf(lastEvent) + 1 : 0;
     for (let i = start; i < events.length; i++) {
       const e = events[i], ours = e.team === 0;
+      if (audio) audio.event(e.type, ours);
       if (e.type === 'rout') feed(ours ? `${e.name} has broken and is running.` : `${scenario.enemy}: ${e.name} breaks and runs.`, ours ? 'bad' : 'good');
       else if (e.type === 'general') feed(ours ? `${e.name} has broken. Your army loses heart.` : `${e.name} has broken. The ${scenario.enemy} army wavers.`, ours ? 'bad' : 'key');
       else if (e.type === 'rally') feed(ours ? `${e.name} has rallied.` : `${scenario.enemy}: ${e.name} has rallied.`, ours ? 'good' : 'bad');
@@ -139,6 +149,7 @@
     selected.clear(); groups.clear(); accumulator = 0; replayCursor = 0; replayTime = 0;
     lastEvent = null; hoverId = null; selectionRect = null; facingPreview = null; zoomPending = 1; panX = panY = 0;
     snapshots = [engine.snapshot()]; nextSnapshot = RECORD_INTERVAL;
+    if (audio) { audio.reset(); audio.setStyle(engine.formations.some(f => f.weapon === 'musket') ? 'bugle' : 'horn'); }
     $('replay-tray').hidden = true; $('result-card').hidden = true; $('hover-tip').hidden = true;
     $('army-size').value = total;
     for (const [stance, label] of [['square', 'Square · muskets'], ['shieldwall', 'Shield wall']]) {
@@ -163,7 +174,8 @@
       get engine() { return engine; }, get renderer() { return renderer; },
       get selected() { return [...selected]; }, get running() { return running; },
       get recordingLength() { return snapshots.length; }, get replayMode() { return replayMode; },
-      get replayCursor() { return replayCursor; }, get hoverId() { return hoverId; }
+      get replayCursor() { return replayCursor; }, get hoverId() { return hoverId; },
+      get audio() { return audio; }, get soundOn() { return soundOn; }
     };
   }
 
@@ -171,6 +183,7 @@
     if (replayMode || engine.winner) return;
     if (!additive) selected.clear();
     ids.forEach(id => { if (additive && selected.has(id)) selected.delete(id); else selected.add(id); });
+    if (ids.length) cue('select');
     $('map-hint').hidden = true;
     updateUI();
   }
@@ -190,8 +203,8 @@
 
   function command(action) {
     if (!requireSelection()) return;
-    if (action === 'hold') { engine.hold([...selected]); toast(`${selected.size} formation${selected.size > 1 ? 's' : ''} holding position.`); }
-    if (action === 'charge') { engine.charge([...selected]); toast('Charge ordered. Cavalry moves fastest.'); }
+    if (action === 'hold') { engine.hold([...selected]); cue('order'); toast(`${selected.size} formation${selected.size > 1 ? 's' : ''} holding position.`); }
+    if (action === 'charge') { engine.charge([...selected]); cue('charge'); toast('Charge ordered. Cavalry moves fastest.'); }
     if (action === 'move') toast('Right-click or click open ground to move. Click an enemy to attack.');
     updateUI();
   }
@@ -202,6 +215,7 @@
     const target = hit && hit.team === 1 ? hit : null;
     if (!target && engine.terrain && engine.terrain.sample(world.x, world.y).blocked) { toast('Deep water blocks movement. Choose a bank or marked ford.'); return; }
     engine.order([...selected], world.x, world.y, target ? target.id : null, options);
+    cue('order');
     const queued = options.queue ? 'Queued: ' : '';
     toast(target ? `${queued}${target.status === 'routing' ? 'Pursue' : 'Attack'} ${target.name}.`
       : `${queued}${Number.isFinite(options.facing) ? 'Move and face ordered' : 'Move ordered'}${running ? '.' : ' · starts when the battle runs.'}`);
@@ -215,7 +229,8 @@
     }
     if (engine.winner) return;
     running = !running; accumulator = 0;
-    if (!started) { started = true; setBriefing(false); $('map-hint').hidden = true; }
+    if (!started) { started = true; setBriefing(false); $('map-hint').hidden = true; cue('begin'); }
+    else cue('pause');
     updateUI();
     if (!running) toast('Tactical pause. You can still give orders.');
   }
@@ -282,6 +297,7 @@
       <div><span>Hardest fighters</span><b>${format(best.kills || 0)}</b><small></small></div>`;
     $('result-stats').lastElementChild.querySelector('small').textContent = best.name;
     drawResultChart();
+    cue(won ? 'victory' : engine.winner === 'draw' ? 'draw' : 'defeat');
     $('result-card').hidden = false;
     selected.clear(); updateUI();
   }
@@ -289,6 +305,7 @@
   function openReplay() {
     if (snapshots.length < 2) return;
     savedRunning = running; running = false; replayMode = true; replayPlaying = true; replayCursor = 0; replayTime = 0;
+    if (audio) audio.reset();
     $('result-card').hidden = true; $('replay-tray').hidden = false;
     $('replay-scrub').max = snapshots.length - 1;
     updateUI();
@@ -296,6 +313,7 @@
 
   function exitReplay() {
     replayMode = false; replayPlaying = false; running = savedRunning && !engine.winner;
+    if (audio) audio.reset();
     $('replay-tray').hidden = true;
     if (engine.winner) $('result-card').hidden = false;
     accumulator = 0; updateUI();
@@ -568,6 +586,20 @@
   $('result-next').onclick = () => { const next = BATTLES[(BATTLES.indexOf(scenario) + 1) % BATTLES.length]; loadBattle(next.id); toast(`${next.name}. You command ${next.friendly}.`); };
   $('replay-play').onclick = () => { if (replayCursor >= snapshots.length - 1) setReplayTime(0); replayPlaying = !replayPlaying; updateUI(); };
   $('replay-scrub').oninput = event => { setReplayTime(snapshots[+event.target.value].time); replayPlaying = false; updateUI(); };
+  function setSound(on, byUser) {
+    soundOn = on;
+    if (byUser) store('fc-sound', on ? 'on' : 'off');
+    if (audio) { if (byUser && on) audio.unlock(); audio.setMuted(!on); }
+    const button = $('sound-toggle');
+    button.querySelector('.icon').innerHTML = icon(on ? 'sound' : 'mute');
+    button.setAttribute('aria-pressed', String(on));
+    button.title = audio && audio.available ? (on ? 'Sound on · M to mute' : 'Sound off · M to turn on') : 'This browser has no sound support';
+    button.disabled = !(audio && audio.available);
+  }
+  $('sound-toggle').onclick = () => { setSound(!soundOn, true); toast(soundOn ? 'Sound on.' : 'Sound off.'); };
+  setSound(soundOn, false);
+  const wake = () => { if (audio && soundOn) audio.unlock(); };
+  document.addEventListener('pointerdown', wake, true); document.addEventListener('keydown', wake, true);
   $('dismiss-hint').onclick = () => $('map-hint').hidden = true;
   $('briefing-toggle').onclick = () => setBriefing($('briefing-card').classList.contains('collapsed'));
   $('open-sidebar').onclick = () => $('settings').classList.add('open');
@@ -610,6 +642,7 @@
     else if (digit) { const ids = (groups.get(digit) || []).filter(id => isViable(engine.formations[id])); if (ids.length) selectIds(ids, event.shiftKey); }
     else if (key === 'a') { event.preventDefault(); all(); }
     else if (key === 'h') command('hold'); else if (key === 'c') command('charge');
+    else if (key === 'm') { setSound(!soundOn, true); toast(soundOn ? 'Sound on.' : 'Sound off.'); }
     else if (key === 'escape') { selected.clear(); $('settings').classList.remove('open'); updateUI(); }
     else if (key === '?' || key === 'f1') { event.preventDefault(); openDialog('guide-dialog'); }
     else if (key.startsWith('arrow')) {
@@ -648,6 +681,12 @@
     const goal = stats.objective ? {...stats.objective, label: `${stats.objective.name.toUpperCase()} · ${(stats.objective.holder === 0 ? scenario.friendly : scenario.enemy).toUpperCase()} HOLD`} : null;
     renderer.render(formations, replayMode ? new Set() : selected, {time: replayMode ? replayTime : engine.time, effects: currentEffects(), selectionRect,
       paused: !running && !(replayMode && replayPlaying), hoverId: replayMode ? null : hoverId, facingPreview, fog: stats.fog || 0, rangeFactor: 1 - (stats.fog || 0) * .45, objective: goal});
+    if (audio && audio.ready) {
+      const scale = renderer.scale || 1;
+      audio.update({time: replayMode ? replayTime : engine.time, effects: currentEffects(), formations, speed,
+        active: running || (replayMode && replayPlaying),
+        view: {cx: renderer.view.cx, cy: renderer.view.cy, halfW: renderer.width / 2 / scale, halfH: renderer.height / 2 / scale}});
+    }
     if (renderer.drawMinimap && frameIndex++ % 3 === 0 && mini.offsetParent !== null) renderer.drawMinimap(mini, formations, replayMode ? null : selected);
     uiElapsed += dt; fpsElapsed += dt; frameCount++;
     if (uiElapsed > .12) { updateUI(); uiElapsed = 0; }
