@@ -319,7 +319,68 @@
         }
       }
       this._contactList = this.formations.map(() => []);
+      this.deployment = this._deploymentZone();
       this._checkWinner();
+    }
+
+    // ---- Deployment -------------------------------------------------------
+
+    // The ground the player may arrange formations on before the first step:
+    // the army's starting area with room behind it and to the sides, kept
+    // clear of the opposing line.
+    _deploymentZone() {
+      const mine = this.formations.filter(f => f.team === 0 && f.count > 0);
+      const foes = this.formations.filter(f => f.team === 1 && f.count > 0);
+      if (!mine.length) return null;
+      const south = this._south[0];
+      const ys = mine.map(f => f.y), xs = mine.map(f => f.x);
+      const front = south ? Math.min(...ys) : Math.max(...ys), rear = south ? Math.max(...ys) : Math.min(...ys);
+      const foeFront = foes.length ? (south ? Math.max(...foes.map(f => f.y)) : Math.min(...foes.map(f => f.y))) : front;
+      const advance = clamp(Math.abs(foeFront - front) - 190, 0, 60);
+      const y0 = south ? front - advance : Math.max(50, rear - 160);
+      const y1 = south ? Math.min(HEIGHT - 50, rear + 160) : front + advance;
+      return {x0: Math.max(55, Math.min(...xs) - 260), x1: Math.min(WIDTH - 55, Math.max(...xs) + 260), y0, y1};
+    }
+
+    get deploying() { return !this._started && !this.winner; }
+
+    // Why a set of placements [{id, x, y, angle?}] cannot be made, or '' if it can:
+    // 'late' once the battle has begun, 'zone', 'water', or 'overlap'.
+    deployProblem(placements) {
+      if (!this.deploying || !this.deployment) return 'late';
+      const zone = this.deployment, moved = new Map();
+      for (const p of placements || []) {
+        const f = this.formations[p.id];
+        if (!f || f.team !== 0 || !(f.count > 0) || !Number.isFinite(p.x) || !Number.isFinite(p.y)) return 'zone';
+        if (p.x < zone.x0 || p.x > zone.x1 || p.y < zone.y0 || p.y > zone.y1) return 'zone';
+        if (this.terrain.sample(p.x, p.y).blocked) return 'water';
+        moved.set(f.id, {...f, x: p.x, y: p.y, angle: Number.isFinite(p.angle) ? p.angle : f.angle});
+      }
+      // Formations that start side by side may stay that way, but no move may close a gap further.
+      for (const a of moved.values()) {
+        for (const other of this.formations) {
+          if (other.id === a.id || other.team !== 0 || !(other.count > 0)) continue;
+          const gap = separation(box(a), box(moved.get(other.id) || other)).gap;
+          if (gap < 2 && gap < separation(box(this.formations[a.id]), box(other)).gap - .01) return 'overlap';
+        }
+      }
+      return '';
+    }
+
+    // Place formations before the battle starts. All of them move, or none does.
+    deploy(placements) {
+      const problem = this.deployProblem(placements);
+      if (problem) return problem;
+      for (const p of placements) {
+        const f = this.formations[p.id];
+        f.x = p.x; f.y = p.y;
+        if (Number.isFinite(p.angle)) f.angle = wrap(p.angle);
+        f.targetX = f.x; f.targetY = f.y; f.targetId = null; f.command = 'hold';
+        f._orders = []; f._path = []; f._faceAngle = NaN; f._plannedX = NaN; f._plannedY = NaN; f._chase = false;
+        f._homeX = f.x; f._homeY = f.y; f._homeAngle = f.angle;
+        this._sampleFormation(f);
+      }
+      return '';
     }
 
     random() {
@@ -564,7 +625,8 @@
 
     setFormation(ids, stance) {
       if (!['line', 'column', 'square', 'shieldwall'].includes(stance)) return;
-      for (const f of this._selected(ids)) this._setStance(f, stance);
+      // Forming up before the battle costs no order; changing under way does.
+      for (const f of this._selected(ids)) this._setStance(f, stance, !this._started);
     }
 
     _nearest(f) {

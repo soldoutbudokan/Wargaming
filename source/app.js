@@ -470,7 +470,21 @@
     tip.style.top = `${Math.min(box.height - 90, Math.max(8, event.clientY - box.top + 18))}px`;
   }
 
-  const touches = new Map(); let pinch = null;
+  const touches = new Map(); let pinch = null, deployPreview = null;
+  const DEPLOY_REASON = {zone: 'Outside the deployment zone.', water: 'A formation cannot deploy in deep water.', overlap: 'Formations cannot share the same ground.', late: 'The battle has begun. Give orders instead.'};
+  // Before the battle, where the dragged formations would stand, and whether they may.
+  function previewDeploy(ids, dx, dy, angle) {
+    const items = ids.map(id => engine.formations[id]).filter(isViable)
+      .map(f => ({id: f.id, x: f.x + dx, y: f.y + dy, angle: angle == null ? f.angle : angle, width: f.width, depth: f.depth}));
+    return items.length ? {items, problem: engine.deployProblem(items)} : null;
+  }
+  function commitDeploy(preview) {
+    const problem = engine.deploy(preview.items);
+    if (problem) { toast(DEPLOY_REASON[problem] || 'That ground cannot be used.'); return false; }
+    snapshots = [engine.snapshot()]; nextSnapshot = RECORD_INTERVAL;
+    cue('deploy'); $('map-hint').hidden = true;
+    return true;
+  }
   map.addEventListener('pointerdown', event => {
     if (event.target.closest('.hud,button,input,select,a')) return;
     map.focus({preventScroll: true});
@@ -481,16 +495,20 @@
         // A second finger turns the gesture into pinch zoom.
         const [a, b] = [...touches.values()];
         pinch = {d: Math.hypot(a.x - b.x, a.y - b.y), x: (a.x + b.x) / 2, y: (a.y + b.y) / 2};
-        pointer = null; selectionRect = null; facingPreview = null;
+        pointer = null; selectionRect = null; facingPreview = null; deployPreview = null; map.classList.remove('placing');
         map.setPointerCapture(event.pointerId); event.preventDefault();
         return;
       }
     }
-    const ordering = !replayMode && !engine.winner && selected.size > 0;
-    const mode = event.button === 1 || event.altKey || replayMode ? 'pan' : event.button === 2 ? (ordering ? 'face' : 'pan') : 'select';
+    const ordering = !replayMode && !engine.winner && selected.size > 0, world = renderer.screenToWorld(event.clientX, event.clientY);
+    const usual = event.button === 1 || event.altKey || replayMode ? 'pan' : event.button === 2 ? (ordering ? 'face' : 'pan') : 'select';
+    // Before the battle a drag that starts on one of your formations places it (left) or turns it (right).
+    const own = usual !== 'pan' || event.button === 2 ? (() => { const hit = !replayMode && !event.altKey && engine.deploying ? hitFormation(world.x, world.y) : null; return hit && hit.team === 0 ? hit : null; })() : null;
+    const grab = own && (event.button === 2 || event.button === 0 && (!touch || selected.has(own.id)));
+    const mode = grab ? (event.button === 2 ? 'turn' : 'deploy') : usual;
     pointer = {id: event.pointerId, x: event.clientX, y: event.clientY, lastX: event.clientX, lastY: event.clientY,
-      startX: event.clientX - rect.left, startY: event.clientY - rect.top, button: event.button, shift: event.shiftKey, touch, mode, moved: false,
-      world: renderer.screenToWorld(event.clientX, event.clientY)};
+      startX: event.clientX - rect.left, startY: event.clientY - rect.top, button: event.button, shift: event.shiftKey, touch, mode, usual, moved: false,
+      units: grab ? (selected.has(own.id) ? [...selected] : [own.id]) : null, world};
     $('hover-tip').hidden = true;
     map.setPointerCapture(event.pointerId);
     event.preventDefault();
@@ -511,7 +529,15 @@
     if (Math.hypot(dx, dy) > 5) pointer.moved = true;
     if (pointer.moved) {
       if (pointer.mode === 'pan' || (pointer.touch && pointer.mode === 'select')) { renderer.pan(event.clientX - pointer.lastX, event.clientY - pointer.lastY); map.classList.add('panning'); }
-      else if (pointer.mode === 'face') {
+      else if (pointer.mode === 'deploy') {
+        const to = renderer.screenToWorld(event.clientX, event.clientY);
+        deployPreview = previewDeploy(pointer.units, to.x - pointer.world.x, to.y - pointer.world.y);
+        map.classList.add('placing');
+      } else if (pointer.mode === 'turn') {
+        const to = renderer.screenToWorld(event.clientX, event.clientY), units = pointer.units.map(id => engine.formations[id]).filter(isViable);
+        const cx = units.reduce((n, f) => n + f.x, 0) / (units.length || 1), cy = units.reduce((n, f) => n + f.y, 0) / (units.length || 1);
+        deployPreview = Math.hypot(dx, dy) > 14 ? previewDeploy(pointer.units, 0, 0, Math.atan2(to.y - cy, to.x - cx)) : null;
+      } else if (pointer.mode === 'face') {
         const to = renderer.screenToWorld(event.clientX, event.clientY);
         facingPreview = Math.hypot(dx, dy) > 14 ? previewFacing(pointer.world, Math.atan2(to.y - pointer.world.y, to.x - pointer.world.x)) : null;
       } else selectionRect = {x: pointer.startX, y: pointer.startY, w: dx, h: dy};
@@ -523,9 +549,17 @@
     if (pinch) { if (!touches.size) pinch = null; return; }
     if (!pointer || pointer.id !== event.pointerId) return;
     const p = pointer; pointer = null;
-    map.classList.remove('panning');
+    map.classList.remove('panning', 'placing');
+    // A press on a formation that never became a drag is an ordinary click.
+    if ((p.mode === 'deploy' || p.mode === 'turn') && !deployPreview) p.mode = p.moved ? 'none' : p.usual;
     if (!replayMode && !engine.winner) {
-      if (p.mode === 'face') {
+      if (p.mode === 'deploy' || p.mode === 'turn') {
+        if (commitDeploy(deployPreview)) {
+          if (!p.units.every(id => selected.has(id))) { selected.clear(); p.units.forEach(id => selected.add(id)); }
+          toast(p.mode === 'turn' ? 'Facing set.' : p.units.length > 1 ? `${p.units.length} formations placed.` : `${engine.formations[p.units[0]].name} placed.`);
+          updateUI();
+        }
+      } else if (p.mode === 'face') {
         if (facingPreview) issueOrder(p.world, null, {queue: p.shift, facing: facingPreview.angle});
         else if (!p.moved) issueOrder(p.world, hitFormation(p.world.x, p.world.y), {queue: p.shift});
       } else if (selectionRect) {
@@ -542,10 +576,10 @@
         } else issueOrder(world, hit, {queue: p.shift});
       }
     }
-    selectionRect = null; facingPreview = null;
+    selectionRect = null; facingPreview = null; deployPreview = null;
     if (map.hasPointerCapture(event.pointerId)) map.releasePointerCapture(event.pointerId);
   });
-  map.addEventListener('pointercancel', event => { touches.delete(event.pointerId); if (!touches.size) pinch = null; pointer = null; selectionRect = null; facingPreview = null; map.classList.remove('panning'); });
+  map.addEventListener('pointercancel', event => { touches.delete(event.pointerId); if (!touches.size) pinch = null; pointer = null; selectionRect = null; facingPreview = null; deployPreview = null; map.classList.remove('panning', 'placing'); });
   map.addEventListener('pointerleave', () => { if (!pointer) { hoverId = null; $('hover-tip').hidden = true; } });
   map.addEventListener('contextmenu', event => event.preventDefault());
   map.addEventListener('wheel', event => {
@@ -692,7 +726,7 @@
     const stats = replayMode ? snapshots[Math.min(Math.floor(replayCursor), snapshots.length - 1)] : engine.getStats();
     const goal = stats.objective ? {...stats.objective, label: `${stats.objective.name.toUpperCase()} · ${(stats.objective.holder === 0 ? scenario.friendly : scenario.enemy).toUpperCase()} HOLD`} : null;
     renderer.render(formations, replayMode ? new Set() : selected, {time: replayMode ? replayTime : engine.time, effects: currentEffects(), selectionRect,
-      paused: !running && !(replayMode && replayPlaying), hoverId: replayMode ? null : hoverId, facingPreview, fog: stats.fog || 0, rangeFactor: 1 - (stats.fog || 0) * .45, objective: goal});
+      paused: !running && !(replayMode && replayPlaying), hoverId: replayMode ? null : hoverId, facingPreview, deployment: !replayMode && engine.deploying ? engine.deployment : null, deployPreview, fog: stats.fog || 0, rangeFactor: 1 - (stats.fog || 0) * .45, objective: goal});
     if (audio && audio.ready) {
       const scale = renderer.scale || 1;
       audio.update({time: replayMode ? replayTime : engine.time, effects: currentEffects(), formations, speed,

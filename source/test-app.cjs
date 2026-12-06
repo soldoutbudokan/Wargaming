@@ -250,6 +250,63 @@ try {
     click('scenario-picker'); document.querySelectorAll('.scenario-option')[0].click(); tick(.15);
     assert.equal(api().side, 0); assert.equal($('friendly-label').textContent, 'CARTHAGE');
   });
+  check('Deployment: drag to place, right-drag to turn, zone and overlap refusals', () => {
+    scenario(0); tick(.05);
+    const eng = api().engine, ren = api().renderer, zone = eng.deployment;
+    const screen = (x, y) => { const p = ren.worldToScreen(x, y); return [bounds.left + p.x, bounds.top + p.y]; };
+    const drag = (from, to, extra = {}, during) => {
+      const [ax, ay] = screen(...from), [bx, by] = screen(...to);
+      pointEvent('pointerdown', ax, ay, extra); pointEvent('pointermove', (ax + bx) / 2, (ay + by) / 2, extra); pointEvent('pointermove', bx, by, extra); tick(.05);
+      if (during) during(); pointEvent('pointerup', bx, by, extra); tick(.05);
+    };
+    assert.equal($('phase-label').textContent, 'Deployment'); assert.ok(eng.deploying);
+    assert.deepEqual({...ren.last.opts.deployment}, {...zone}, 'The zone is drawn before the battle');
+    const f = eng.formations.find(v => v.team === 0 && v.type === 'cavalry');
+    let spot = null;
+    for (let y = zone.y1 - 40; !spot && y > zone.y0; y -= 25) for (let x = zone.x0 + 90; !spot && x < zone.x1 - 90; x += 40) if (!eng.deployProblem([{id: f.id, x, y}])) spot = [x, y];
+    assert.ok(spot);
+    drag([f.x, f.y], spot, {}, () => {
+      const preview = ren.last.opts.deployPreview;
+      assert.ok(preview && preview.items.length === 1 && preview.problem === '', 'A ghost shows where the formation will stand');
+      assert.ok(map.classList.contains('placing'));
+    });
+    assert.ok(Math.abs(f.x - spot[0]) < .5 && Math.abs(f.y - spot[1]) < .5, 'The formation is placed where it was dropped');
+    assert.equal(api().selected.join(','), String(f.id)); assert.equal(f.command, 'hold');
+    assert.equal(api().recordingLength, 1, 'The replay starts from the new deployment');
+    assert.equal(ren.last.opts.deployPreview, null); assert.ok(!map.classList.contains('placing'));
+    assert.ok($('toast').textContent.includes('placed'));
+    // Refusals leave the formation where it was and say why.
+    const [px, py] = [f.x, f.y];
+    drag([f.x, f.y], [f.x, zone.y0 - 120], {}, () => assert.equal(ren.last.opts.deployPreview.problem, 'zone'));
+    assert.equal(f.x, px); assert.equal(f.y, py); assert.ok($('toast').textContent.includes('zone'));
+    const other = eng.formations.find(v => v.team === 0 && v.id !== f.id && v.type === 'infantry');
+    drag([f.x, f.y], [other.x, other.y], {}, () => assert.equal(ren.last.opts.deployPreview.problem, 'overlap'));
+    assert.equal(f.x, px); assert.ok($('toast').textContent.includes('same ground'));
+    // The right button turns a formation where it stands.
+    drag([f.x, f.y], [f.x + 140, f.y], { button: 2 }, () => assert.equal(ren.last.opts.deployPreview.items[0].x, f.x));
+    assert.ok(Math.abs(f.angle) < .02, 'The formation faces along the drag'); assert.equal(f.x, px);
+    // A group moves together and keeps its shape.
+    key('a', 'KeyA'); const mine = eng.formations.filter(v => v.team === 0), was = mine.map(v => [v.x, v.y]);
+    drag([other.x, other.y], [other.x + 25, other.y + 30]);
+    mine.forEach((v, i) => assert.ok(Math.abs(v.x - was[i][0] - 25) < .5 && Math.abs(v.y - was[i][1] - 30) < .5, `${v.name} moved with the group`));
+    assert.equal(api().selected.length, 12);
+    // Plain clicks behave as before: select a formation, order it across the field.
+    key('Escape', 'Escape'); tapWorld(other.x, other.y); assert.equal(api().selected.join(','), String(other.id));
+    tapWorld(other.x, other.y - 200, { button: 2 }); assert.equal(other.command, 'move');
+    // Touch: dragging an unselected formation pans; dragging a selected one places it.
+    const before = ren.view.cx, start = [f.x, f.y];
+    drag([f.x, f.y], [f.x + 60, f.y], { pointerType: 'touch' });
+    assert.notEqual(ren.view.cx, before, 'A touch drag over an unselected formation pans'); assert.equal(f.x, start[0]);
+    click('reset-view'); tapWorld(f.x, f.y, { pointerType: 'touch' }); assert.equal(api().selected.join(','), String(f.id));
+    drag([f.x, f.y], [f.x, f.y - 20], { pointerType: 'touch' });
+    assert.ok(Math.abs(f.y - start[1] + 20) < .5, 'A touch drag on the selected formation places it');
+    // Once the battle begins the zone goes and drags select again.
+    click('play-button'); tick(.2); click('play-button');
+    assert.ok(!eng.deploying); assert.equal(ren.last.opts.deployment, null);
+    const held = [f.x, f.y];
+    drag([f.x, f.y], [f.x + 80, f.y - 60], {}, () => { assert.equal(ren.last.opts.deployPreview, null); assert.ok(ren.last.opts.selectionRect); });
+    assert.ok(Math.hypot(f.x - held[0], f.y - held[1]) < 5, 'Formations cannot be dragged after the battle starts');
+  });
   check('Battle reports and after-action card', () => {
     scenario(0); const eng = api().engine; eng.charge(eng.formations.filter(f => f.team === 0).map(f => f.id));
     click('play-button');

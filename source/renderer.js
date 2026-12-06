@@ -1342,6 +1342,25 @@
         ctx.restore();
       }
 
+      // Before the battle: the ground the player may deploy on.
+      const zone = opts.deployment;
+      if (zone) {
+        const a = this.worldToScreen(zone.x0, zone.y0), b = this.worldToScreen(zone.x1, zone.y1), mine = hex(this.teamColors[0].main);
+        const active = !!opts.deployPreview, refused = active && opts.deployPreview.problem === 'zone';
+        ctx.save();
+        ctx.fillStyle = rgba(mine, active ? .09 : .045); ctx.fillRect(a.x, a.y, b.x - a.x, b.y - a.y);
+        ctx.strokeStyle = 'rgba(18,20,12,.35)'; ctx.lineWidth = 4; ctx.setLineDash([10, 8]); ctx.strokeRect(a.x, a.y, b.x - a.x, b.y - a.y);
+        ctx.strokeStyle = refused ? 'rgba(255,122,96,.95)' : rgba(blend(mine, [255, 255, 255], .3), active ? .95 : .6); ctx.lineWidth = 1.6; ctx.strokeRect(a.x, a.y, b.x - a.x, b.y - a.y);
+        ctx.setLineDash([]);
+        const label = opts.deployLabel || 'DEPLOYMENT ZONE';
+        ctx.font = '600 10px "Inter", "Segoe UI", Arial, sans-serif';
+        const w = ctx.measureText(label).width + 18, south = zone.y0 > 600 || zone.y1 > 900;
+        const x = clamp((a.x + b.x) / 2, w / 2 + 8, this.width - w / 2 - 8), y = clamp(south ? b.y - 13 : a.y + 13, 14, this.height - 14);
+        ctx.fillStyle = 'rgba(16,20,18,.78)'; roundedRect(ctx, x - w / 2, y - 9, w, 18, 9); ctx.fill();
+        ctx.fillStyle = '#f1ead3'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(label, x, y + .5);
+        ctx.restore();
+      }
+
       for (const f of formations) {
         if (!selectedIds.has(f.id) || !present(f) || !(f.range > 65)) continue;
         const p = this.worldToScreen(f.x, f.y), r = f.range * scale * (opts.rangeFactor || 1);
@@ -1385,13 +1404,13 @@
       }
 
       // Orders are drawn underneath flags and the selection outline.
-      const friendly = this.teamColors[0], ghost = (x, y, angle, f, alpha) => {
+      const friendly = this.teamColors[0], ghost = (x, y, angle, f, alpha, tint = '250,246,222', fill = .16) => {
         const p = this.worldToScreen(x, y);
         ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(angle + Math.PI / 2);
         const w = (f.width || 100) * scale, d = (f.depth || 60) * scale;
-        ctx.fillStyle = `rgba(250,246,222,${alpha * .16})`; ctx.strokeStyle = `rgba(250,246,222,${alpha * .85})`; ctx.lineWidth = 1.2;
+        ctx.fillStyle = `rgba(${tint},${alpha * fill})`; ctx.strokeStyle = `rgba(${tint},${alpha * .85})`; ctx.lineWidth = 1.2;
         ctx.setLineDash([5, 4]); roundedRect(ctx, -w / 2, -d / 2, w, d, 3); ctx.fill(); ctx.stroke(); ctx.setLineDash([]);
-        ctx.fillStyle = `rgba(250,246,222,${alpha})`;
+        ctx.fillStyle = `rgba(${tint},${alpha})`;
         ctx.beginPath(); ctx.moveTo(-6, -d / 2 - 3); ctx.lineTo(0, -d / 2 - 12); ctx.lineTo(6, -d / 2 - 3); ctx.closePath(); ctx.fill();
         ctx.restore();
       };
@@ -1439,6 +1458,8 @@
       }
       const preview = opts.facingPreview;
       if (preview) for (const item of preview.items) ghost(item.x, item.y, preview.angle, item, 1);
+      const placing = opts.deployPreview;
+      if (placing) for (const item of placing.items) ghost(item.x, item.y, item.angle, item, 1, placing.problem ? '255,104,80' : '250,246,222', placing.problem ? .38 : .26);
 
       for (const f of formations) {
         if (!present(f)) continue;

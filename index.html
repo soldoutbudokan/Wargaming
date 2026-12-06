@@ -82,7 +82,7 @@ select option { background: var(--panel-2); color: var(--ink); }
 .app { flex: 1; min-height: 0; display: flex; }
 .battle-area { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .map-container { flex: 1; min-height: 0; position: relative; overflow: hidden; background: #2b2f26; cursor: crosshair; touch-action: none; user-select: none; -webkit-user-select: none; }
-.map-container.panning { cursor: grabbing; }
+.map-container.panning, .map-container.placing { cursor: grabbing; }
 .map-container.hovering { cursor: pointer; }
 .hud { position: absolute; z-index: 5; cursor: default; }
 .briefing { top: 14px; left: 14px; width: 300px; padding: 12px 14px 13px; border-radius: 10px; background: rgba(18, 22, 26, .88); border: 1px solid var(--line); box-shadow: 0 10px 30px rgba(0, 0, 0, .35); backdrop-filter: blur(6px); }
@@ -350,7 +350,7 @@ dialog a { color: var(--gold); }
           </div>
         </div>
         <div class="event-feed" id="event-feed" aria-live="polite"></div>
-        <div class="map-hint hud" id="map-hint"><span class="hint-mouse"><b>Click a formation</b> to select it. <b>Right-click</b> (or click) the field to move, an enemy to attack. <b>Drag the right button</b> to set facing. <b>Shift</b> queues orders.</span><span class="hint-touch"><b>Tap a formation</b> to select it, then <b>tap the field</b> to move or an enemy to attack. Drag to pan, pinch to zoom.</span><button id="dismiss-hint" aria-label="Dismiss tip">×</button></div>
+        <div class="map-hint hud" id="map-hint"><span class="hint-mouse"><b>Click a formation</b> to select it. <b>Right-click</b> (or click) the field to move, an enemy to attack. <b>Drag the right button</b> to set facing. <b>Shift</b> queues orders. Before the battle, <b>drag a formation</b> to redeploy it.</span><span class="hint-touch"><b>Tap a formation</b> to select it, then <b>tap the field</b> to move or an enemy to attack. Before the battle, drag a selected formation to redeploy it. Drag to pan, pinch to zoom.</span><button id="dismiss-hint" aria-label="Dismiss tip">×</button></div>
         <div class="map-tools hud"><button id="zoom-in" title="Zoom in" aria-label="Zoom in">+</button><button id="zoom-out" title="Zoom out" aria-label="Zoom out">−</button><button id="reset-view" title="Fit battlefield" aria-label="Fit battlefield"><span class="icon" data-icon="fit"></span></button></div>
         <div class="performance"><span id="renderer-label">GPU</span><span id="fps">— FPS</span></div>
         <div class="hover-tip" id="hover-tip" hidden></div>
@@ -392,7 +392,7 @@ dialog a { color: var(--gold); }
     </section>
   </main>
   <dialog id="scenario-dialog"><div class="dialog-top"><span class="eyebrow">THE HISTORICAL ATLAS</span><button class="dialog-close" aria-label="Close battle selector">×</button></div><h2>Choose your battlefield.</h2><p class="dialog-intro">Three turning points. A different outcome is in your hands.</p><div class="scenario-list" id="scenario-list"></div><p class="fine-print">Scenarios use scaled armies and simplified terrain. They are playable interpretations, not exact historical reconstructions. Choosing a battle starts a fresh recording.</p></dialog>
-  <dialog id="guide-dialog"><div class="dialog-top"><span class="eyebrow">THE FIELD GUIDE</span><button class="dialog-close" aria-label="Close field guide">×</button></div><h2>Less to learn.<br>More to command.</h2><p class="dialog-intro">You command one army. Break the other side's will to fight before yours gives way.</p><div class="guide-grid"><article><b>01</b><h3>Select your soldiers</h3><p>Click a formation or its card. Drag a box to select several. Double-click to take every formation of that kind. Ctrl+1–9 saves a group; 1–9 recalls it.</p></article><article><b>02</b><h3>Give clear orders</h3><p>Right-click (or click) open ground to move and an enemy to attack. Drag with the right button to choose which way the line will face. Hold Shift to queue one order after another.</p></article><article><b>03</b><h3>Win the flanks</h3><p>Formations fight to their front. A blow from the side hurts; one from the rear breaks them. Pin the enemy with infantry, then bring cavalry round. Horses will not break steady spearmen or a shield wall head-on.</p></article><article><b>04</b><h3>Break their will</h3><p>Routed troops run. Ride them down or they may rally. Losing a general shakes an army, and one that has lost two-thirds of its strength collapses. Some fields have ground worth holding.</p></article></div><div class="shortcut-grid"><span><kbd>Space</kbd> Pause</span><span><kbd>A</kbd> Select all</span><span><kbd>H</kbd> Hold position</span><span><kbd>C</kbd> Charge</span><span><kbd>Esc</kbd> Deselect</span><span><kbd>Shift</kbd> Queue order</span><span><kbd>1–9</kbd> Groups</span><span><kbd>M</kbd> Sound</span><span><kbd>Scroll</kbd> Zoom</span><span><kbd>↑ ↓ ← →</kbd> Pan</span></div><p class="fine-print">Pan with the middle mouse button, Alt-drag, the arrow keys or the small map. Touch: tap to select and command; drag to pan, pinch to zoom. You can give orders while paused. Replay records your battle and lets you scrub through it. Up to 100,000 individual soldiers are drawn; combat and movement are calculated by formation. After ten simulated minutes, remaining strength and any held objective decide the result.</p><button class="primary dialog-close">Back to the field</button></dialog>
+  <dialog id="guide-dialog"><div class="dialog-top"><span class="eyebrow">THE FIELD GUIDE</span><button class="dialog-close" aria-label="Close field guide">×</button></div><h2>Less to learn.<br>More to command.</h2><p class="dialog-intro">You command one army. Break the other side's will to fight before yours gives way.</p><div class="guide-grid"><article><b>01</b><h3>Select your soldiers</h3><p>Click a formation or its card. Drag a box to select several. Double-click to take every formation of that kind. Ctrl+1–9 saves a group; 1–9 recalls it. Before the battle begins, drag a formation inside the marked zone to place it, or drag from it with the right button to turn it.</p></article><article><b>02</b><h3>Give clear orders</h3><p>Right-click (or click) open ground to move and an enemy to attack. Drag with the right button to choose which way the line will face. Hold Shift to queue one order after another.</p></article><article><b>03</b><h3>Win the flanks</h3><p>Formations fight to their front. A blow from the side hurts; one from the rear breaks them. Pin the enemy with infantry, then bring cavalry round. Horses will not break steady spearmen or a shield wall head-on.</p></article><article><b>04</b><h3>Break their will</h3><p>Routed troops run. Ride them down or they may rally. Losing a general shakes an army, and one that has lost two-thirds of its strength collapses. Some fields have ground worth holding.</p></article></div><div class="shortcut-grid"><span><kbd>Space</kbd> Pause</span><span><kbd>A</kbd> Select all</span><span><kbd>H</kbd> Hold position</span><span><kbd>C</kbd> Charge</span><span><kbd>Esc</kbd> Deselect</span><span><kbd>Shift</kbd> Queue order</span><span><kbd>1–9</kbd> Groups</span><span><kbd>M</kbd> Sound</span><span><kbd>Scroll</kbd> Zoom</span><span><kbd>↑ ↓ ← →</kbd> Pan</span></div><p class="fine-print">Pan with the middle mouse button, Alt-drag, the arrow keys or the small map. Touch: tap to select and command; drag to pan, pinch to zoom. You can give orders while paused. Replay records your battle and lets you scrub through it. Up to 100,000 individual soldiers are drawn; combat and movement are calculated by formation. After ten simulated minutes, remaining strength and any held objective decide the result.</p><button class="primary dialog-close">Back to the field</button></dialog>
   <dialog id="history-dialog"><div class="dialog-top"><span class="eyebrow">BATTLE NOTES</span><button class="dialog-close" aria-label="Close battle notes">×</button></div><h2 id="notes-title">Cannae</h2><p id="notes-date" class="dialog-intro"></p><p id="notes-context" class="notes-body"></p><h3>The tactical idea</h3><p id="notes-tactic" class="notes-body"></p><p class="fine-print">The setup takes inspiration from the historical battle. Army sizes, positions, terrain, combat rates, and unit types are adjusted for this prototype.</p><a id="notes-source" target="_blank" rel="noopener">Historical source ↗</a></dialog>
   <script>
 window.BATTLES = [
@@ -1177,7 +1177,68 @@ window.battleFor = function (battle, side) {
         }
       }
       this._contactList = this.formations.map(() => []);
+      this.deployment = this._deploymentZone();
       this._checkWinner();
+    }
+
+    // ---- Deployment -------------------------------------------------------
+
+    // The ground the player may arrange formations on before the first step:
+    // the army's starting area with room behind it and to the sides, kept
+    // clear of the opposing line.
+    _deploymentZone() {
+      const mine = this.formations.filter(f => f.team === 0 && f.count > 0);
+      const foes = this.formations.filter(f => f.team === 1 && f.count > 0);
+      if (!mine.length) return null;
+      const south = this._south[0];
+      const ys = mine.map(f => f.y), xs = mine.map(f => f.x);
+      const front = south ? Math.min(...ys) : Math.max(...ys), rear = south ? Math.max(...ys) : Math.min(...ys);
+      const foeFront = foes.length ? (south ? Math.max(...foes.map(f => f.y)) : Math.min(...foes.map(f => f.y))) : front;
+      const advance = clamp(Math.abs(foeFront - front) - 190, 0, 60);
+      const y0 = south ? front - advance : Math.max(50, rear - 160);
+      const y1 = south ? Math.min(HEIGHT - 50, rear + 160) : front + advance;
+      return {x0: Math.max(55, Math.min(...xs) - 260), x1: Math.min(WIDTH - 55, Math.max(...xs) + 260), y0, y1};
+    }
+
+    get deploying() { return !this._started && !this.winner; }
+
+    // Why a set of placements [{id, x, y, angle?}] cannot be made, or '' if it can:
+    // 'late' once the battle has begun, 'zone', 'water', or 'overlap'.
+    deployProblem(placements) {
+      if (!this.deploying || !this.deployment) return 'late';
+      const zone = this.deployment, moved = new Map();
+      for (const p of placements || []) {
+        const f = this.formations[p.id];
+        if (!f || f.team !== 0 || !(f.count > 0) || !Number.isFinite(p.x) || !Number.isFinite(p.y)) return 'zone';
+        if (p.x < zone.x0 || p.x > zone.x1 || p.y < zone.y0 || p.y > zone.y1) return 'zone';
+        if (this.terrain.sample(p.x, p.y).blocked) return 'water';
+        moved.set(f.id, {...f, x: p.x, y: p.y, angle: Number.isFinite(p.angle) ? p.angle : f.angle});
+      }
+      // Formations that start side by side may stay that way, but no move may close a gap further.
+      for (const a of moved.values()) {
+        for (const other of this.formations) {
+          if (other.id === a.id || other.team !== 0 || !(other.count > 0)) continue;
+          const gap = separation(box(a), box(moved.get(other.id) || other)).gap;
+          if (gap < 2 && gap < separation(box(this.formations[a.id]), box(other)).gap - .01) return 'overlap';
+        }
+      }
+      return '';
+    }
+
+    // Place formations before the battle starts. All of them move, or none does.
+    deploy(placements) {
+      const problem = this.deployProblem(placements);
+      if (problem) return problem;
+      for (const p of placements) {
+        const f = this.formations[p.id];
+        f.x = p.x; f.y = p.y;
+        if (Number.isFinite(p.angle)) f.angle = wrap(p.angle);
+        f.targetX = f.x; f.targetY = f.y; f.targetId = null; f.command = 'hold';
+        f._orders = []; f._path = []; f._faceAngle = NaN; f._plannedX = NaN; f._plannedY = NaN; f._chase = false;
+        f._homeX = f.x; f._homeY = f.y; f._homeAngle = f.angle;
+        this._sampleFormation(f);
+      }
+      return '';
     }
 
     random() {
@@ -1422,7 +1483,8 @@ window.battleFor = function (battle, side) {
 
     setFormation(ids, stance) {
       if (!['line', 'column', 'square', 'shieldwall'].includes(stance)) return;
-      for (const f of this._selected(ids)) this._setStance(f, stance);
+      // Forming up before the battle costs no order; changing under way does.
+      for (const f of this._selected(ids)) this._setStance(f, stance, !this._started);
     }
 
     _nearest(f) {
@@ -3630,6 +3692,25 @@ window.battleFor = function (battle, side) {
         ctx.restore();
       }
 
+      // Before the battle: the ground the player may deploy on.
+      const zone = opts.deployment;
+      if (zone) {
+        const a = this.worldToScreen(zone.x0, zone.y0), b = this.worldToScreen(zone.x1, zone.y1), mine = hex(this.teamColors[0].main);
+        const active = !!opts.deployPreview, refused = active && opts.deployPreview.problem === 'zone';
+        ctx.save();
+        ctx.fillStyle = rgba(mine, active ? .09 : .045); ctx.fillRect(a.x, a.y, b.x - a.x, b.y - a.y);
+        ctx.strokeStyle = 'rgba(18,20,12,.35)'; ctx.lineWidth = 4; ctx.setLineDash([10, 8]); ctx.strokeRect(a.x, a.y, b.x - a.x, b.y - a.y);
+        ctx.strokeStyle = refused ? 'rgba(255,122,96,.95)' : rgba(blend(mine, [255, 255, 255], .3), active ? .95 : .6); ctx.lineWidth = 1.6; ctx.strokeRect(a.x, a.y, b.x - a.x, b.y - a.y);
+        ctx.setLineDash([]);
+        const label = opts.deployLabel || 'DEPLOYMENT ZONE';
+        ctx.font = '600 10px "Inter", "Segoe UI", Arial, sans-serif';
+        const w = ctx.measureText(label).width + 18, south = zone.y0 > 600 || zone.y1 > 900;
+        const x = clamp((a.x + b.x) / 2, w / 2 + 8, this.width - w / 2 - 8), y = clamp(south ? b.y - 13 : a.y + 13, 14, this.height - 14);
+        ctx.fillStyle = 'rgba(16,20,18,.78)'; roundedRect(ctx, x - w / 2, y - 9, w, 18, 9); ctx.fill();
+        ctx.fillStyle = '#f1ead3'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(label, x, y + .5);
+        ctx.restore();
+      }
+
       for (const f of formations) {
         if (!selectedIds.has(f.id) || !present(f) || !(f.range > 65)) continue;
         const p = this.worldToScreen(f.x, f.y), r = f.range * scale * (opts.rangeFactor || 1);
@@ -3673,13 +3754,13 @@ window.battleFor = function (battle, side) {
       }
 
       // Orders are drawn underneath flags and the selection outline.
-      const friendly = this.teamColors[0], ghost = (x, y, angle, f, alpha) => {
+      const friendly = this.teamColors[0], ghost = (x, y, angle, f, alpha, tint = '250,246,222', fill = .16) => {
         const p = this.worldToScreen(x, y);
         ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(angle + Math.PI / 2);
         const w = (f.width || 100) * scale, d = (f.depth || 60) * scale;
-        ctx.fillStyle = `rgba(250,246,222,${alpha * .16})`; ctx.strokeStyle = `rgba(250,246,222,${alpha * .85})`; ctx.lineWidth = 1.2;
+        ctx.fillStyle = `rgba(${tint},${alpha * fill})`; ctx.strokeStyle = `rgba(${tint},${alpha * .85})`; ctx.lineWidth = 1.2;
         ctx.setLineDash([5, 4]); roundedRect(ctx, -w / 2, -d / 2, w, d, 3); ctx.fill(); ctx.stroke(); ctx.setLineDash([]);
-        ctx.fillStyle = `rgba(250,246,222,${alpha})`;
+        ctx.fillStyle = `rgba(${tint},${alpha})`;
         ctx.beginPath(); ctx.moveTo(-6, -d / 2 - 3); ctx.lineTo(0, -d / 2 - 12); ctx.lineTo(6, -d / 2 - 3); ctx.closePath(); ctx.fill();
         ctx.restore();
       };
@@ -3727,6 +3808,8 @@ window.battleFor = function (battle, side) {
       }
       const preview = opts.facingPreview;
       if (preview) for (const item of preview.items) ghost(item.x, item.y, preview.angle, item, 1);
+      const placing = opts.deployPreview;
+      if (placing) for (const item of placing.items) ghost(item.x, item.y, item.angle, item, 1, placing.problem ? '255,104,80' : '250,246,222', placing.problem ? .38 : .26);
 
       for (const f of formations) {
         if (!present(f)) continue;
@@ -4700,7 +4783,21 @@ window.battleFor = function (battle, side) {
     tip.style.top = `${Math.min(box.height - 90, Math.max(8, event.clientY - box.top + 18))}px`;
   }
 
-  const touches = new Map(); let pinch = null;
+  const touches = new Map(); let pinch = null, deployPreview = null;
+  const DEPLOY_REASON = {zone: 'Outside the deployment zone.', water: 'A formation cannot deploy in deep water.', overlap: 'Formations cannot share the same ground.', late: 'The battle has begun. Give orders instead.'};
+  // Before the battle, where the dragged formations would stand, and whether they may.
+  function previewDeploy(ids, dx, dy, angle) {
+    const items = ids.map(id => engine.formations[id]).filter(isViable)
+      .map(f => ({id: f.id, x: f.x + dx, y: f.y + dy, angle: angle == null ? f.angle : angle, width: f.width, depth: f.depth}));
+    return items.length ? {items, problem: engine.deployProblem(items)} : null;
+  }
+  function commitDeploy(preview) {
+    const problem = engine.deploy(preview.items);
+    if (problem) { toast(DEPLOY_REASON[problem] || 'That ground cannot be used.'); return false; }
+    snapshots = [engine.snapshot()]; nextSnapshot = RECORD_INTERVAL;
+    cue('deploy'); $('map-hint').hidden = true;
+    return true;
+  }
   map.addEventListener('pointerdown', event => {
     if (event.target.closest('.hud,button,input,select,a')) return;
     map.focus({preventScroll: true});
@@ -4711,16 +4808,20 @@ window.battleFor = function (battle, side) {
         // A second finger turns the gesture into pinch zoom.
         const [a, b] = [...touches.values()];
         pinch = {d: Math.hypot(a.x - b.x, a.y - b.y), x: (a.x + b.x) / 2, y: (a.y + b.y) / 2};
-        pointer = null; selectionRect = null; facingPreview = null;
+        pointer = null; selectionRect = null; facingPreview = null; deployPreview = null; map.classList.remove('placing');
         map.setPointerCapture(event.pointerId); event.preventDefault();
         return;
       }
     }
-    const ordering = !replayMode && !engine.winner && selected.size > 0;
-    const mode = event.button === 1 || event.altKey || replayMode ? 'pan' : event.button === 2 ? (ordering ? 'face' : 'pan') : 'select';
+    const ordering = !replayMode && !engine.winner && selected.size > 0, world = renderer.screenToWorld(event.clientX, event.clientY);
+    const usual = event.button === 1 || event.altKey || replayMode ? 'pan' : event.button === 2 ? (ordering ? 'face' : 'pan') : 'select';
+    // Before the battle a drag that starts on one of your formations places it (left) or turns it (right).
+    const own = usual !== 'pan' || event.button === 2 ? (() => { const hit = !replayMode && !event.altKey && engine.deploying ? hitFormation(world.x, world.y) : null; return hit && hit.team === 0 ? hit : null; })() : null;
+    const grab = own && (event.button === 2 || event.button === 0 && (!touch || selected.has(own.id)));
+    const mode = grab ? (event.button === 2 ? 'turn' : 'deploy') : usual;
     pointer = {id: event.pointerId, x: event.clientX, y: event.clientY, lastX: event.clientX, lastY: event.clientY,
-      startX: event.clientX - rect.left, startY: event.clientY - rect.top, button: event.button, shift: event.shiftKey, touch, mode, moved: false,
-      world: renderer.screenToWorld(event.clientX, event.clientY)};
+      startX: event.clientX - rect.left, startY: event.clientY - rect.top, button: event.button, shift: event.shiftKey, touch, mode, usual, moved: false,
+      units: grab ? (selected.has(own.id) ? [...selected] : [own.id]) : null, world};
     $('hover-tip').hidden = true;
     map.setPointerCapture(event.pointerId);
     event.preventDefault();
@@ -4741,7 +4842,15 @@ window.battleFor = function (battle, side) {
     if (Math.hypot(dx, dy) > 5) pointer.moved = true;
     if (pointer.moved) {
       if (pointer.mode === 'pan' || (pointer.touch && pointer.mode === 'select')) { renderer.pan(event.clientX - pointer.lastX, event.clientY - pointer.lastY); map.classList.add('panning'); }
-      else if (pointer.mode === 'face') {
+      else if (pointer.mode === 'deploy') {
+        const to = renderer.screenToWorld(event.clientX, event.clientY);
+        deployPreview = previewDeploy(pointer.units, to.x - pointer.world.x, to.y - pointer.world.y);
+        map.classList.add('placing');
+      } else if (pointer.mode === 'turn') {
+        const to = renderer.screenToWorld(event.clientX, event.clientY), units = pointer.units.map(id => engine.formations[id]).filter(isViable);
+        const cx = units.reduce((n, f) => n + f.x, 0) / (units.length || 1), cy = units.reduce((n, f) => n + f.y, 0) / (units.length || 1);
+        deployPreview = Math.hypot(dx, dy) > 14 ? previewDeploy(pointer.units, 0, 0, Math.atan2(to.y - cy, to.x - cx)) : null;
+      } else if (pointer.mode === 'face') {
         const to = renderer.screenToWorld(event.clientX, event.clientY);
         facingPreview = Math.hypot(dx, dy) > 14 ? previewFacing(pointer.world, Math.atan2(to.y - pointer.world.y, to.x - pointer.world.x)) : null;
       } else selectionRect = {x: pointer.startX, y: pointer.startY, w: dx, h: dy};
@@ -4753,9 +4862,17 @@ window.battleFor = function (battle, side) {
     if (pinch) { if (!touches.size) pinch = null; return; }
     if (!pointer || pointer.id !== event.pointerId) return;
     const p = pointer; pointer = null;
-    map.classList.remove('panning');
+    map.classList.remove('panning', 'placing');
+    // A press on a formation that never became a drag is an ordinary click.
+    if ((p.mode === 'deploy' || p.mode === 'turn') && !deployPreview) p.mode = p.moved ? 'none' : p.usual;
     if (!replayMode && !engine.winner) {
-      if (p.mode === 'face') {
+      if (p.mode === 'deploy' || p.mode === 'turn') {
+        if (commitDeploy(deployPreview)) {
+          if (!p.units.every(id => selected.has(id))) { selected.clear(); p.units.forEach(id => selected.add(id)); }
+          toast(p.mode === 'turn' ? 'Facing set.' : p.units.length > 1 ? `${p.units.length} formations placed.` : `${engine.formations[p.units[0]].name} placed.`);
+          updateUI();
+        }
+      } else if (p.mode === 'face') {
         if (facingPreview) issueOrder(p.world, null, {queue: p.shift, facing: facingPreview.angle});
         else if (!p.moved) issueOrder(p.world, hitFormation(p.world.x, p.world.y), {queue: p.shift});
       } else if (selectionRect) {
@@ -4772,10 +4889,10 @@ window.battleFor = function (battle, side) {
         } else issueOrder(world, hit, {queue: p.shift});
       }
     }
-    selectionRect = null; facingPreview = null;
+    selectionRect = null; facingPreview = null; deployPreview = null;
     if (map.hasPointerCapture(event.pointerId)) map.releasePointerCapture(event.pointerId);
   });
-  map.addEventListener('pointercancel', event => { touches.delete(event.pointerId); if (!touches.size) pinch = null; pointer = null; selectionRect = null; facingPreview = null; map.classList.remove('panning'); });
+  map.addEventListener('pointercancel', event => { touches.delete(event.pointerId); if (!touches.size) pinch = null; pointer = null; selectionRect = null; facingPreview = null; deployPreview = null; map.classList.remove('panning', 'placing'); });
   map.addEventListener('pointerleave', () => { if (!pointer) { hoverId = null; $('hover-tip').hidden = true; } });
   map.addEventListener('contextmenu', event => event.preventDefault());
   map.addEventListener('wheel', event => {
@@ -4922,7 +5039,7 @@ window.battleFor = function (battle, side) {
     const stats = replayMode ? snapshots[Math.min(Math.floor(replayCursor), snapshots.length - 1)] : engine.getStats();
     const goal = stats.objective ? {...stats.objective, label: `${stats.objective.name.toUpperCase()} · ${(stats.objective.holder === 0 ? scenario.friendly : scenario.enemy).toUpperCase()} HOLD`} : null;
     renderer.render(formations, replayMode ? new Set() : selected, {time: replayMode ? replayTime : engine.time, effects: currentEffects(), selectionRect,
-      paused: !running && !(replayMode && replayPlaying), hoverId: replayMode ? null : hoverId, facingPreview, fog: stats.fog || 0, rangeFactor: 1 - (stats.fog || 0) * .45, objective: goal});
+      paused: !running && !(replayMode && replayPlaying), hoverId: replayMode ? null : hoverId, facingPreview, deployment: !replayMode && engine.deploying ? engine.deployment : null, deployPreview, fog: stats.fog || 0, rangeFactor: 1 - (stats.fog || 0) * .45, objective: goal});
     if (audio && audio.ready) {
       const scale = renderer.scale || 1;
       audio.update({time: replayMode ? replayTime : engine.time, effects: currentEffects(), formations, speed,

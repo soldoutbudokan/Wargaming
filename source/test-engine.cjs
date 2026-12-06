@@ -241,4 +241,64 @@ for (const [id, ratio] of [['cannae', 0.4], ['hastings', 0.5], ['austerlitz', 0.
   console.log(`${id} from the other side, no orders: ${passive.winner} after ${passive.time.toFixed(1)} seconds`);
 }
 
-console.log('Engine checks passed: exact 100k counts, period weapons, fatigue/rest, volleys/ammo/reload, facing, friendly obstruction, terrain sight, cover/elevation, squares, ford paths, determinism, snapshots, complete battles, and either army in command.');
+// Deployment: before the first step the player may rearrange their army inside a zone.
+for (const [id, ratio] of [['cannae', 0.4], ['hastings', 0.5], ['austerlitz', 0.48]]) {
+  for (const side of [0, 1]) {
+    const battle = new BattleEngine({id, ratio, side}, 10000), zone = battle.deployment;
+    assert.ok(battle.deploying, 'a new battle is in deployment');
+    assert.ok(zone.x0 < zone.x1 && zone.y0 < zone.y1, 'the zone has an area');
+    const mine = battle.formations.filter(f => f.team === 0), foes = battle.formations.filter(f => f.team === 1);
+    for (const f of mine) {
+      assert.ok(f.x >= zone.x0 && f.x <= zone.x1 && f.y >= zone.y0 && f.y <= zone.y1, `${id}: ${f.name} starts inside the zone`);
+      assert.equal(battle.deployProblem([{id: f.id, x: f.x, y: f.y}]), '', `${id}: ${f.name} may stay where it is`);
+    }
+    // The zone never reaches the enemy line.
+    const south = mine[0].y > foes[0].y, edge = south ? zone.y0 : zone.y1;
+    const foeFront = south ? Math.max(...foes.map(f => f.y)) : Math.min(...foes.map(f => f.y));
+    const front = south ? Math.min(...mine.map(f => f.y)) : Math.max(...mine.map(f => f.y));
+    assert.ok(Math.abs(edge - foeFront) >= Math.min(190, Math.abs(front - foeFront)), `${id}: the zone stops short of the enemy`);
+    assert.equal(battle.deployProblem([{id: 12, x: foes[0].x, y: foes[0].y}]), 'zone', 'enemy formations cannot be placed');
+    assert.equal(battle.deployProblem([{id: 0, x: mine[0].x, y: south ? zone.y0 - 30 : zone.y1 + 30}]), 'zone');
+    assert.equal(battle.deployProblem([{id: 0, x: mine[1].x, y: mine[1].y}]), 'overlap', 'two formations cannot share ground');
+    for (let x = zone.x0, wet = false; x <= zone.x1 && !wet; x += 20) for (let y = zone.y0; y <= zone.y1 && !wet; y += 20) {
+      if (battle.terrain.sample(x, y).blocked) { wet = true; assert.equal(battle.deployProblem([{id: 0, x, y}]), 'water'); }
+    }
+    // Moving the whole army together keeps its shape, so only the zone can refuse it.
+    const shift = south ? 40 : -40, all = mine.map(f => ({id: f.id, x: f.x, y: f.y + shift}));
+    const fits = all.every(p => p.y >= zone.y0 && p.y <= zone.y1 && !battle.terrain.sample(p.x, p.y).blocked);
+    assert.equal(battle.deployProblem(all), fits ? '' : battle.deployProblem(all));
+    if (fits) assert.notEqual(battle.deployProblem(all), 'overlap');
+    // A failed placement moves nothing.
+    const before = JSON.stringify(battle.snapshot());
+    assert.equal(battle.deploy([{id: 0, x: mine[0].x, y: mine[0].y + (south ? 20 : -20)}, {id: 2, x: mine[1].x, y: mine[1].y}]), 'overlap');
+    assert.equal(JSON.stringify(battle.snapshot()), before, 'a refused deployment changes nothing');
+    // A good one moves the formation, turns it, and leaves it holding.
+    const f = mine.find(f => f.type === 'cavalry') || mine[0];
+    let spot = null;
+    for (let y = south ? zone.y1 - 30 : zone.y0 + 30; !spot && y > zone.y0 && y < zone.y1; y += south ? -25 : 25) {
+      for (let x = zone.x0 + 80; !spot && x < zone.x1 - 80; x += 40) if (!battle.deployProblem([{id: f.id, x, y, angle: 0}])) spot = {x, y};
+    }
+    assert.ok(spot, `${id}: there is free ground in the zone`);
+    assert.equal(battle.deploy([{id: f.id, x: spot.x, y: spot.y, angle: 0}]), '');
+    assert.equal(f.x, spot.x); assert.equal(f.y, spot.y); assert.equal(f.angle, 0); assert.equal(f.command, 'hold');
+    assert.equal(battle.time, 0, 'deploying costs no time');
+    validate(battle);
+    const first = battle.snapshot();
+    assert.equal(first.formations[f.id].x, spot.x, 'the opening snapshot records the deployment');
+    // Changing formation is free before the fighting starts.
+    const foot = mine.find(m => m.type === 'infantry'), cohesion = foot.cohesion;
+    battle.setFormation([foot.id], 'column');
+    assert.equal(foot.cohesion, cohesion, 'forming up before battle costs nothing');
+    advance(battle, 1);
+    assert.ok(!battle.deploying, 'deployment ends with the first step');
+    assert.equal(battle.deployProblem([{id: f.id, x: spot.x, y: spot.y}]), 'late');
+    assert.equal(battle.deploy([{id: f.id, x: spot.x + 5, y: spot.y}]), 'late');
+    // The same deployment replays the same battle.
+    const twin = new BattleEngine({id, ratio, side}, 10000);
+    twin.deploy([{id: f.id, x: spot.x, y: spot.y, angle: 0}]); twin.setFormation([foot.id], 'column');
+    advance(twin, 1); advance(battle, 20); advance(twin, 20);
+    assert.equal(JSON.stringify(twin.snapshot()), JSON.stringify(battle.snapshot()), 'deployment is deterministic');
+  }
+}
+
+console.log('Engine checks passed: exact 100k counts, period weapons, fatigue/rest, volleys/ammo/reload, facing, friendly obstruction, terrain sight, cover/elevation, squares, ford paths, determinism, snapshots, complete battles, either army in command, and deployment.');
