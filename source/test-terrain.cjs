@@ -43,7 +43,10 @@ closedRiver.fords = [];
 closedRiver._nodes = [];
 closedRiver._buildNavigation();
 assert.equal(closedRiver.findPath(50, 200, 450, 200).length, 0);
-assert.equal(cannae._traversable(220, 540, 140, 460), false, 'A grazing ford edge must not cut water');
+// This segment leaves the ford circle while still over the smoothed river course.
+assert.equal(cannae._traversable(225, 540, 135, 450), false, 'A grazing ford edge must not cut water');
+assert.equal(new Terrain('austerlitz').sample(1255, 742).type, 'village');
+assert(new Terrain('austerlitz').sample(1255, 742).cover > 0, 'Villages give cover');
 
 const hastings = new Terrain('hastings');
 assert(hastings.sample(900, 430).elevation > 60);

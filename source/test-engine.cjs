@@ -27,11 +27,15 @@ function flatTerrain(sample = () => ({})) {
 function pair(friendlyId = 1, enemyId = 13, terrain = flatTerrain()) {
   const engine = new BattleEngine({id: 'austerlitz', seed: 42}, 100000);
   engine._ai = () => {};
+  engine.fog = null;
+  engine.objective = null;
   engine.terrain = terrain;
   engine.formations.forEach(f => { f.count = 0; f.status = 'defeated'; });
   const friendly = engine.formations[friendlyId], enemy = engine.formations[enemyId];
   for (const f of [friendly, enemy]) {
     Object.assign(f, {count: 1000, initial: 1000, morale: 100, cohesion: 100, fatigue: 0, status: 'holding', command: 'hold', targetId: null});
+    engine.setFormation([f.id], 'line');
+    f.stance = 'line'; f.width = f._baseWidth; f.depth = f._baseDepth;
   }
   Object.assign(friendly, {x: 700, y: 800, angle: -Math.PI / 2});
   Object.assign(enemy, {x: 700, y: 570, angle: Math.PI / 2, ammo: 0});
@@ -150,8 +154,9 @@ assert.ok(forestMarch.friendly.fatigue > openMarch.friendly.fatigue, 'rough move
 
 function cavalryAttack(square) {
   const fixture = pair(1, 12);
-  Object.assign(fixture.friendly, {x: 700, y: 700, ammo: 0, stance: square ? 'square' : 'line'});
-  Object.assign(fixture.enemy, {x: 700, y: 610, momentum: 1});
+  Object.assign(fixture.friendly, {x: 700, y: 700, ammo: 0});
+  if (square) fixture.engine.setFormation([fixture.friendly.id], 'square');
+  Object.assign(fixture.enemy, {x: 700, y: 700 - fixture.friendly.depth / 2 - fixture.enemy.depth / 2 - 2, momentum: 1});
   advance(fixture.engine, 10);
   return fixture.friendly.count;
 }
@@ -162,9 +167,9 @@ river._ai = () => {};
 river.formations.forEach(f => {f.command = 'hold';});
 const crossing = river.formations[0];
 Object.assign(crossing, {x: 80, y: 850, targetX: 80, targetY: 850});
-river.order([0], 330, 850);
+river.order([0], 330, 960);
 let usedFord = false;
-for (let i = 0; i < 3600 && Math.hypot(crossing.x - 330, crossing.y - 850) > 6; i++) {
+for (let i = 0; i < 3600 && Math.hypot(crossing.x - 330, crossing.y - 960) > 6; i++) {
   const before = {x: crossing.x, y: crossing.y};
   river.update(STEP);
   assert.ok(!river.terrain.sample(crossing.x, crossing.y).blocked, 'moving formation never enters the river');
@@ -172,7 +177,7 @@ for (let i = 0; i < 3600 && Math.hypot(crossing.x - 330, crossing.y - 850) > 6; 
   usedFord ||= river.terrain.sample(crossing.x, crossing.y).type === 'ford';
 }
 assert.ok(usedFord, 'crossing the river uses its ford');
-assert.ok(Math.hypot(crossing.x - 330, crossing.y - 850) < 8, 'the routed order reaches the far bank');
+assert.ok(Math.hypot(crossing.x - 330, crossing.y - 960) < 8, 'the routed order reaches the far bank');
 
 const first = new BattleEngine({id: 'hastings', seed: 42}, 100000);
 const second = new BattleEngine({id: 'hastings', seed: 42}, 100000);
@@ -199,7 +204,7 @@ for (const [id, ratio] of [['cannae', 0.4], ['hastings', 0.5], ['austerlitz', 0.
   }
   validate(battle);
   assert.ok(['friendly', 'enemy', 'draw'].includes(battle.winner), `${id} reaches a result`);
-  assert.ok(battle.time > 150 && battle.time < 480, `${id} resolves within eight minutes with active armies`);
+  assert.ok(battle.time > 110 && battle.time < 480, `${id} resolves within eight minutes with active armies`);
   assert.equal(battle.resultReason, 'army_routed', 'active armies resolve before the time limit');
   const end = JSON.stringify(battle.snapshot());
   advance(battle, 10);

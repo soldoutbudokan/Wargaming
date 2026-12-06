@@ -33,6 +33,24 @@
     return [start, end];
   };
 
+  // A river is authored as a few control points, then densified once so the
+  // drawn curve and the impassable water are the same shape.
+  const smoothCourse = (points, steps) => {
+    const out = [];
+    for (let i = 0; i < points.length - 1; i++) {
+      const p0 = points[Math.max(0, i - 1)], p1 = points[i], p2 = points[i + 1], p3 = points[Math.min(points.length - 1, i + 2)];
+      for (let step = 0; step < steps; step++) {
+        const t = step / steps, t2 = t * t, t3 = t2 * t;
+        out.push({
+          x: 0.5 * (2 * p1.x + (p2.x - p0.x) * t + (2 * p0.x - 5 * p1.x + 4 * p2.x - p3.x) * t2 + (3 * p1.x - p0.x - 3 * p2.x + p3.x) * t3),
+          y: 0.5 * (2 * p1.y + (p2.y - p0.y) * t + (2 * p0.y - 5 * p1.y + 4 * p2.y - p3.y) * t2 + (3 * p1.y - p0.y - 3 * p2.y + p3.y) * t3)
+        });
+      }
+    }
+    out.push({ ...points[points.length - 1] });
+    return out;
+  };
+
   // Terrain geometry is shared by movement, sight, combat, and the map renderer.
   class FieldTerrain {
     constructor(scenarioId) {
@@ -46,6 +64,8 @@
       this.fords = [];
       this.muds = [];
       this.roads = [];
+      this.villages = [];
+      this.camps = [];
       if (scenarioId === 'cannae') {
         this.waters = [{
           kind: 'river', name: 'Aufidus River', width: 58,
@@ -56,12 +76,18 @@
         this.forests = [{ x: 1590, y: 135, rx: 135, ry: 85, name: 'Northern grove' },
           { x: 1595, y: 1080, rx: 140, ry: 75, name: 'Southern grove' }];
         this.hills = [{ x: 1410, y: 155, rx: 310, ry: 165, height: 18, name: 'Low rise' }];
+        this.roads = [[{ x: 240, y: 560 }, { x: 520, y: 590 }, { x: 900, y: 575 }, { x: 1320, y: 610 }, { x: 1800, y: 580 }],
+          [{ x: 900, y: 575 }, { x: 930, y: 300 }, { x: 905, y: 0 }]];
+        this.camps = [{ x: 905, y: 62, team: 1, name: 'Roman camp' }, { x: 890, y: 1138, team: 0, name: 'Carthaginian camp' }];
       } else if (scenarioId === 'hastings') {
         this.hills = [{ x: 900, y: 430, rx: 680, ry: 220, height: 65, name: 'Senlac ridge' }];
         this.forests = [{ x: 140, y: 180, rx: 150, ry: 170, name: 'Western woodland' },
           { x: 1650, y: 150, rx: 170, ry: 180, name: 'Eastern woodland' },
           { x: 1570, y: 1060, rx: 190, ry: 120, name: 'Southern woodland' }];
         this.muds = [{ x: 820, y: 700, rx: 300, ry: 45, name: 'Wet low ground' }];
+        this.roads = [[{ x: 905, y: 1200 }, { x: 880, y: 960 }, { x: 930, y: 720 }, { x: 900, y: 470 }, { x: 870, y: 250 }, { x: 900, y: 0 }]];
+        this.villages = [{ x: 1545, y: 655, r: 46, name: 'Hedged farmstead' }];
+        this.camps = [{ x: 905, y: 1150, team: 0, name: 'Norman camp' }];
       } else if (scenarioId === 'austerlitz') {
         this.hills = [{ x: 950, y: 530, rx: 410, ry: 300, height: 82, name: 'Pratzen Heights' },
           { x: 385, y: 205, rx: 185, ry: 150, height: 33, name: 'Northern rise' }];
@@ -71,7 +97,12 @@
           { x: 1570, y: 140, rx: 180, ry: 100, name: 'Eastern woodland' }];
         this.muds = [{ x: 485, y: 740, rx: 140, ry: 250, name: 'Thawing marsh' },
           { x: 1210, y: 900, rx: 200, ry: 60, name: 'Muddy pond approach' }];
+        this.villages = [{ x: 990, y: 612, r: 46, name: 'Pratzen village' },
+          { x: 1255, y: 742, r: 48, name: 'Sokolnitz' }, { x: 1418, y: 818, r: 42, name: 'Telnitz' }];
+        this.roads = [[{ x: 0, y: 1010 }, { x: 420, y: 1040 }, { x: 800, y: 960 }, { x: 990, y: 612 }, { x: 1080, y: 330 }, { x: 1190, y: 0 }],
+          [{ x: 990, y: 612 }, { x: 1255, y: 742 }, { x: 1418, y: 818 }, { x: 1800, y: 700 }]];
       }
+      for (const water of this.waters) if (water.kind === 'river') water.points = smoothCourse(water.points, 4);
       this._columns = WIDTH / CELL;
       this._rows = HEIGHT / CELL;
       this._nodes = [];
@@ -117,6 +148,11 @@
       for (const forest of this.forests) {
         if (ellipse(x, y, forest) <= 1) {
           return { ...base, type: 'forest', name: forest.name || 'Woodland', speed: 0.58, cover: 0.4 };
+        }
+      }
+      for (const village of this.villages) {
+        if ((x - village.x) ** 2 + (y - village.y) ** 2 <= village.r ** 2) {
+          return { ...base, type: 'village', name: village.name || 'Village', speed: 0.82, cover: 0.3 };
         }
       }
       for (const mud of this.muds) {
