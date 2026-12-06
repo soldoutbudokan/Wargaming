@@ -1458,6 +1458,22 @@
       }
       const preview = opts.facingPreview;
       if (preview) for (const item of preview.items) ghost(item.x, item.y, preview.angle, item, 1);
+      // Guide markers: a gold ring round a formation and a pointer above its banner.
+      if (opts.marks && opts.marks.length) {
+        const beat = (typeof performance !== 'undefined' ? performance.now() : Date.now()) / 1000, pulse = .5 + .5 * Math.sin(beat * 4.2);
+        for (const id of opts.marks) {
+          const f = formations.find(other => other.id === id);
+          if (!f || !present(f)) continue;
+          const p = this.worldToScreen(f.x, f.y), w = (f.width || 100) * scale, d = (f.depth || 60) * scale, a = (f.angle || 0) + Math.PI / 2, grow = 5 + pulse * 5;
+          ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(a);
+          ctx.strokeStyle = 'rgba(16,18,10,.5)'; ctx.lineWidth = 5; roundedRect(ctx, -w / 2 - grow, -d / 2 - grow, w + grow * 2, d + grow * 2, 6); ctx.stroke();
+          ctx.strokeStyle = `rgba(240,200,104,${.75 + pulse * .25})`; ctx.lineWidth = 2.4; ctx.stroke();
+          ctx.restore();
+          const half = (Math.abs(Math.sin(a)) * w + Math.abs(Math.cos(a)) * d) / 2, top = p.y - Math.max(14, half + 7) - 20 - pulse * 6;
+          ctx.fillStyle = 'rgba(240,200,104,1)'; ctx.strokeStyle = 'rgba(16,18,10,.7)'; ctx.lineWidth = 1.5;
+          ctx.beginPath(); ctx.moveTo(p.x - 8, top - 11); ctx.lineTo(p.x + 8, top - 11); ctx.lineTo(p.x, top); ctx.closePath(); ctx.fill(); ctx.stroke();
+        }
+      }
       const placing = opts.deployPreview;
       if (placing) for (const item of placing.items) ghost(item.x, item.y, item.angle, item, 1, placing.problem ? '255,104,80' : '250,246,222', placing.problem ? .38 : .26);
 

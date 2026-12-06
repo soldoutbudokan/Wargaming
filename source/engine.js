@@ -38,6 +38,8 @@
   };
   const SIZE = {artillery: 0.2, cavalry: 0.8, archers: 0.75, infantry: 1.2};
   const DIFFICULTY = {
+    // 'drill' is the guided first battle: a slow opponent with green troops.
+    drill: {skill: 0.62, think: 1.5},
     recruit: {skill: 0.9, think: 1.1},
     veteran: {skill: 1, think: 0.7},
     marshal: {skill: 1.1, think: 0.45}

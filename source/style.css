@@ -104,6 +104,20 @@ select option { background: var(--panel-2); color: var(--ink); }
 .hint-touch { display: none; }
 .map-hint button { width: 24px; height: 24px; flex: none; border-radius: 5px; font-size: 16px; }
 .map-hint button:hover { background: var(--panel-3); }
+.coach { z-index: 11; left: 50%; bottom: 14px; transform: translateX(-50%); width: min(520px, calc(100% - 120px)); padding: 12px 16px 13px; border-radius: 11px; background: rgba(18, 22, 26, .95); border: 1px solid var(--gold); box-shadow: 0 14px 40px rgba(0, 0, 0, .5); }
+.map-container.guided .coach { top: 14px; left: 14px; bottom: auto; transform: none; width: 300px; }
+.map-container.guided .briefing { display: none; }
+.coach-top { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.coach .eyebrow { color: var(--gold); }
+.coach h3 { margin: 5px 0 4px; font: 19px/1.2 var(--serif); font-weight: 400; color: var(--ink); }
+.coach p { margin: 0; font-size: 13px; line-height: 1.45; color: var(--muted); }
+.coach p b { color: var(--ink); font-weight: 600; }
+.coach .coach-note { margin-top: 6px; color: var(--gold); font-size: 12px; }
+.coach-actions { display: flex; align-items: center; gap: 14px; margin-top: 10px; }
+.coach-actions .primary { height: 32px; padding: 0 14px; border-radius: 7px; font-size: 12.5px; }
+.coach-target { animation: coach-pulse 1.25s ease-in-out infinite; }
+@keyframes coach-pulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(230, 184, 92, 0); } 50% { box-shadow: 0 0 0 4px rgba(230, 184, 92, .75); } }
+.dialog-actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
 .map-tools { right: 14px; bottom: 14px; display: flex; flex-direction: column; border-radius: 8px; overflow: hidden; background: rgba(18, 22, 26, .88); border: 1px solid var(--line); }
 .map-tools button { width: 36px; height: 34px; font-size: 19px; display: grid; place-items: center; }
 .map-tools button + button { border-top: 1px solid var(--line); }

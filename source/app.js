@@ -40,6 +40,7 @@
   let engine, scenario, side = 0, running = false, started = false, speed = 1;
   const RECORD_INTERVAL = .25;
   let selected = new Set(), snapshots = [], nextSnapshot = RECORD_INTERVAL;
+  let coach = null;   // The guided first battle: null, {offer: true}, or {step, entered, held, over}.
   let replayMode = false, replayPlaying = false, replayCursor = 0, replayTime = 0;
   let pointer = null, selectionRect = null, facingPreview = null, hoverId = null, lastFrame = 0, accumulator = 0;
   let uiElapsed = 0, frameCount = 0, frameIndex = 0, fpsElapsed = 0, toastTimer;
@@ -142,13 +143,15 @@
     $('briefing-toggle').setAttribute('aria-label', open ? 'Hide the briefing' : 'Show the briefing');
   }
 
-  function loadBattle(id, total = +$('army-size').value, command = side) {
+  function loadBattle(id, total = +$('army-size').value, command = side, drill = false) {
     const battle = BATTLES.find(s => s.id === id) || BATTLES[0];
     side = command ? 1 : 0;
     scenario = battleFor(battle, side);
     $('side').replaceChildren(new Option(battle.friendly, '0'), new Option(battle.enemy, '1'));
     $('side').value = String(side);
-    engine = new BattleEngine({...scenario, difficulty: $('difficulty').value}, total);
+    // Any battle but the guided one ends the guide.
+    if (!drill && coach && !coach.offer) closeCoach();
+    engine = new BattleEngine({...scenario, difficulty: drill ? 'drill' : $('difficulty').value}, total);
     running = false; started = false; replayMode = false; replayPlaying = false;
     selected.clear(); groups.clear(); accumulator = 0; replayCursor = 0; replayTime = 0;
     lastEvent = null; hoverId = null; selectionRect = null; facingPreview = null; zoomPending = 1; panX = panY = 0;
@@ -180,7 +183,8 @@
       get selected() { return [...selected]; }, get running() { return running; },
       get recordingLength() { return snapshots.length; }, get replayMode() { return replayMode; },
       get replayCursor() { return replayCursor; }, get hoverId() { return hoverId; },
-      get audio() { return audio; }, get soundOn() { return soundOn; }, get side() { return side; }
+      get audio() { return audio; }, get soundOn() { return soundOn; }, get side() { return side; },
+      get coach() { return coach ? {...coach, steps: COACH.length} : null; }
     };
   }
 
@@ -233,11 +237,104 @@
       replayPlaying = !replayPlaying; updateUI(); return;
     }
     if (engine.winner) return;
+    if (coach && !coach.offer && !started && COACH[coach.step].setup) { toast('Finish this step first, or skip the guide.'); return; }
     running = !running; accumulator = 0;
+    if (coach && coach.offer) { store('fc-guide', 'skipped'); closeCoach(); }
     if (!started) { started = true; setBriefing(false); $('map-hint').hidden = true; cue('begin'); }
     else cue('pause');
     updateUI();
     if (!running) toast('Tactical pause. You can still give orders.');
+  }
+
+  // ----- The guided first battle: Cannae as Carthage, one order at a time. -----
+  const coarse = !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
+  const press = coarse ? 'Tap' : 'Click', aim = coarse ? 'tap' : 'right-click';
+  const HORSE = [6, 0, 5, 11], CENTRE = [2, 3], WINGS = [1, 4, 9, 8];
+  const unit = id => engine.formations[id];
+  const alive = ids => ids.filter(id => isViable(unit(id)));
+  // Has this formation been sent against an enemy (of a given arm)?
+  const sent = (id, type) => { const f = unit(id), t = f && f.targetId != null ? unit(f.targetId) : null; return !!t && t.team === 1 && ['attack', 'charge'].includes(f.command) && (!type || t.type === type); };
+  const foes = type => engine.formations.filter(f => f.team === 1 && isViable(f) && f.type === type);
+  const rearRank = () => foes('infantry').sort((a, b) => a.y - b.y).slice(0, 3).map(f => f.id);
+  const COACH = [
+    { title: 'Pick your horsemen', setup: true, marks: () => [6], done: () => selected.has(6) || sent(6, 'cavalry'),
+      body: () => `Your cavalry waits on both wings. ${press} <b>Hasdrubal’s cavalry</b>, ringed in gold on your far left.` },
+    { title: 'Send them at the Roman horse', setup: true, marks: () => [12], done: () => sent(6, 'cavalry'),
+      body: () => `Now ${aim} the <b>Roman cavalry</b> facing them. A red line marks an attack order.` },
+    { title: 'Send the rest of your horse', setup: true, marks: () => [...alive(HORSE).filter(id => !sent(id, 'cavalry')), ...foes('cavalry').map(f => f.id)],
+      done: () => alive(HORSE).every(id => sent(id, 'cavalry')), note: () => `${HORSE.filter(id => sent(id, 'cavalry')).length} of 4 sent`,
+      body: () => `Give your other three cavalry formations the same order. Each should attack the enemy horse on its own wing.${coarse ? '' : ' Hold <b>Shift</b> while clicking to select several at once.'}` },
+    { title: 'Brace the centre', setup: true, marks: () => alive(CENTRE).filter(id => unit(id).stance !== 'shieldwall'), ui: 'formation-select',
+      done: () => alive(CENTRE).every(id => unit(id).stance === 'shieldwall'),
+      body: () => 'The legions will strike your centre first. Select <b>Gallic warriors</b> and <b>Iberian swords</b>, then choose <b>Shield wall</b> in the Formation menu. A shield wall gives ground slowly.' },
+    { title: 'Begin', marks: () => [], ui: 'play-button', done: () => engine.time > 0,
+      body: () => `Everyone else holds for now, which is what you want: let Rome come to you. Press <b>Begin battle</b>${coarse ? '' : ' or <b>Space</b>'}.` },
+    { title: 'Let them come', marks: () => [], runs: true, done: () => CENTRE.some(id => unit(id).engaged || !isViable(unit(id))) || engine.time > 75,
+      body: () => `The bars under each banner show strength and morale. ${coarse ? 'The pause button' : '<b>Space</b>'} stops the clock at any time, and you can give orders while paused. The guide will pause for you when it is time to act.` },
+    { title: 'Close the wings', pause: true, marks: () => alive(WINGS).filter(id => !sent(id)), ui: 'charge-order',
+      done: () => alive(WINGS).every(id => sent(id)), note: () => `${WINGS.filter(id => sent(id)).length} of ${WINGS.length} committed`,
+      body: () => coarse ? 'The legions are stuck on your shield wall. Swing the wings in: select <b>Libyan spears</b>, <b>African veterans</b> and both reserves in turn, and press <b>Charge</b> for each.'
+        : 'The legions are stuck on your shield wall. Swing the wings in: select <b>Libyan spears</b>, <b>African veterans</b> and both reserves, then press <b>Charge</b> (<b>C</b>).' },
+    { title: 'Hold on', marks: () => [], runs: true, done: () => !foes('cavalry').length || engine.time > 130,
+      body: () => 'Your wings are closing. Out on the flanks your horse is fighting theirs. When the Roman cavalry breaks, you will send yours into the rear of the legions.' },
+    { title: 'Strike from behind', pause: true, marks: () => [...alive(HORSE).filter(id => !sent(id, 'infantry')), ...rearRank()],
+      done: () => { const live = alive(HORSE); return !foes('infantry').length || live.filter(id => sent(id, 'infantry')).length >= Math.ceil(live.length / 2); },
+      body: () => `${foes('cavalry').length ? 'Time to commit your horse.' : 'The Roman horse has fled.'} ${coarse ? 'Double-tap' : 'Double-click'} a cavalry formation to select all your horse, then ${aim} a legion in the <b>Roman rear rank</b>. A charge into the back of a fighting line breaks it fast.` },
+    { title: 'Break their will', marks: () => [], runs: true, done: () => !!engine.winner,
+      body: () => 'Routed formations run for their camp. An army collapses once two-thirds of it is gone or broken. Keep the pressure on: pause and redirect any formation that stands idle.' }
+  ];
+  function coachTarget(id) {
+    document.querySelectorAll('.coach-target').forEach(node => node.classList.remove('coach-target'));
+    if (id) $(id).classList.add('coach-target');
+  }
+  function closeCoach() {
+    coach = null; coachTarget(null); $('coach').hidden = true; map.classList.remove('guided');
+  }
+  function showCoach(kicker, title, body, actions) {
+    $('coach').hidden = false; $('map-hint').hidden = true;
+    map.classList.toggle('guided', !actions);
+    $('coach-step').textContent = kicker; $('coach-title').textContent = title; $('coach-body').innerHTML = body;
+    $('coach-actions').hidden = !actions; $('coach-note').hidden = true;
+    $('coach-skip').hidden = !!actions; $('coach-skip').textContent = coach && coach.over ? 'Close' : 'Skip guide';
+  }
+  function offerCoach() {
+    coach = {offer: true};
+    showCoach('FIRST BATTLE?', 'Learn the orders that win', 'A guided battle of about three minutes: Cannae, against a slow opponent. It covers selecting, attacking, formations and the flank charge.', true);
+  }
+  function startCoach() {
+    document.querySelectorAll('dialog[open]').forEach(dialog => dialog.close());
+    $('settings').classList.remove('open');
+    coach = {step: 0, entered: false, held: false, over: false};
+    loadBattle('cannae', undefined, 0, true);
+    store('fc-guide', 'started');
+    coachTick();
+  }
+  function coachMarks() { return coach && !coach.offer && !coach.over && !replayMode ? COACH[coach.step].marks() : null; }
+  function coachTick() {
+    if (!coach || coach.offer || coach.over) return;
+    while (coach.step < COACH.length && COACH[coach.step].done()) { coach.step++; coach.entered = false; }
+    if (coach.step >= COACH.length) {
+      coach.over = true; coach.step = COACH.length - 1; coachTarget(null); store('fc-guide', 'done');
+      const won = engine.winner === 'friendly';
+      showCoach('GUIDED BATTLE · COMPLETE', won ? 'That is the whole game' : 'Rome held this time',
+        won ? 'Hold the centre, win the wings, strike the rear. Every battle here rewards the same habits. Try Cannae again against a Seasoned opponent, or switch sides and command Rome.'
+          : 'The same plan works with quicker orders. Restart the guided battle from the field guide, or try again on your own.');
+      return;
+    }
+    const step = COACH[coach.step];
+    if (!coach.entered) {
+      coach.entered = true;
+      // The guide stops the clock for a decision and starts it again once the order is given.
+      const held = coach.held && !running && !engine.winner;
+      if (step.pause) { if (running) { running = false; accumulator = 0; cue('pause'); coach.held = true; } else coach.held = held; }
+      else { if (held) { running = true; accumulator = 0; toast('Orders given. The battle resumes.'); } coach.held = false; }
+      showCoach(`GUIDED BATTLE · ${coach.step + 1} OF ${COACH.length}`, step.title, step.body());
+      coachTarget(step.ui || null);
+      updateUI();
+    }
+    const note = step.note ? step.note() : step.runs && started && !running && !engine.winner ? `Paused. Press ${coarse ? 'the play button' : 'Space'} to carry on.` : '';
+    if ($('coach-note').textContent !== note) $('coach-note').textContent = note;
+    $('coach-note').hidden = !note;
   }
 
   function recordSnapshot(force = false) {
@@ -531,8 +628,9 @@
       if (pointer.mode === 'pan' || (pointer.touch && pointer.mode === 'select')) { renderer.pan(event.clientX - pointer.lastX, event.clientY - pointer.lastY); map.classList.add('panning'); }
       else if (pointer.mode === 'deploy') {
         const to = renderer.screenToWorld(event.clientX, event.clientY);
-        deployPreview = previewDeploy(pointer.units, to.x - pointer.world.x, to.y - pointer.world.y);
-        map.classList.add('placing');
+        // A click that wobbles a few pixels is still a click, not a redeployment.
+        deployPreview = Math.hypot(dx, dy) > 12 ? previewDeploy(pointer.units, to.x - pointer.world.x, to.y - pointer.world.y) : null;
+        map.classList.toggle('placing', !!deployPreview);
       } else if (pointer.mode === 'turn') {
         const to = renderer.screenToWorld(event.clientX, event.clientY), units = pointer.units.map(id => engine.formations[id]).filter(isViable);
         const cx = units.reduce((n, f) => n + f.x, 0) / (units.length || 1), cy = units.reduce((n, f) => n + f.y, 0) / (units.length || 1);
@@ -551,7 +649,7 @@
     const p = pointer; pointer = null;
     map.classList.remove('panning', 'placing');
     // A press on a formation that never became a drag is an ordinary click.
-    if ((p.mode === 'deploy' || p.mode === 'turn') && !deployPreview) p.mode = p.moved ? 'none' : p.usual;
+    if ((p.mode === 'deploy' || p.mode === 'turn') && !deployPreview) { p.mode = p.usual; p.moved = false; }
     if (!replayMode && !engine.winner) {
       if (p.mode === 'deploy' || p.mode === 'turn') {
         if (commitDeploy(deployPreview)) {
@@ -601,7 +699,12 @@
     running = false; replayPlaying = false; accumulator = 0; updateUI(); $(id).showModal();
   }
   $('zoom-in').onclick = () => centerZoom(1.25); $('zoom-out').onclick = () => centerZoom(.8); $('reset-view').onclick = resetView;
-  $('play-button').onclick = toggleRunning; $('restart').onclick = () => { loadBattle(scenario.id); toast('Battlefield reset. Your next move is unwritten.'); };
+  $('play-button').onclick = toggleRunning;
+  $('restart').onclick = () => { if (coach && !coach.offer) { startCoach(); toast('Guided battle restarted.'); } else { loadBattle(scenario.id); toast('Battlefield reset. Your next move is unwritten.'); } };
+  $('coach-go').onclick = () => { startCoach(); map.focus({preventScroll: true}); };
+  $('guide-coach').onclick = () => { startCoach(); toast('Guided battle: Cannae, against a slow opponent.'); };
+  $('coach-later').onclick = () => { store('fc-guide', 'skipped'); closeCoach(); $('map-hint').hidden = false; };
+  $('coach-skip').onclick = () => { const over = coach && coach.over; store('fc-guide', over ? 'done' : 'skipped'); closeCoach(); if (!over) toast('Guide closed. You can restart it from the field guide.'); };
   $('army-size').onchange = () => { loadBattle(scenario.id); toast(`${format(+$('army-size').value)} soldiers ready. Battle reset.`); };
   $('side').onchange = () => { loadBattle(scenario.id, undefined, +$('side').value); toast(`You command ${scenario.friendly}. Battle reset.`); };
   $('switch-side').onclick = () => { loadBattle(scenario.id, undefined, 1 - side); toast(`You command ${scenario.friendly}. Battle reset.`); };
@@ -722,11 +825,12 @@
     }
     if (replayMode && replayPlaying) { setReplayTime(replayTime + dt * speed); if (replayCursor >= snapshots.length - 1) replayPlaying = false; }
     glide(Math.min(1, dt * 13));
+    coachTick();
     const formations = currentFormations();
     const stats = replayMode ? snapshots[Math.min(Math.floor(replayCursor), snapshots.length - 1)] : engine.getStats();
     const goal = stats.objective ? {...stats.objective, label: `${stats.objective.name.toUpperCase()} · ${(stats.objective.holder === 0 ? scenario.friendly : scenario.enemy).toUpperCase()} HOLD`} : null;
     renderer.render(formations, replayMode ? new Set() : selected, {time: replayMode ? replayTime : engine.time, effects: currentEffects(), selectionRect,
-      paused: !running && !(replayMode && replayPlaying), hoverId: replayMode ? null : hoverId, facingPreview, deployment: !replayMode && engine.deploying ? engine.deployment : null, deployPreview, fog: stats.fog || 0, rangeFactor: 1 - (stats.fog || 0) * .45, objective: goal});
+      paused: !running && !(replayMode && replayPlaying), hoverId: replayMode ? null : hoverId, facingPreview, deployment: !replayMode && engine.deploying ? engine.deployment : null, deployPreview, marks: coachMarks(), fog: stats.fog || 0, rangeFactor: 1 - (stats.fog || 0) * .45, objective: goal});
     if (audio && audio.ready) {
       const scale = renderer.scale || 1;
       audio.update({time: replayMode ? replayTime : engine.time, effects: currentEffects(), formations, speed,
@@ -739,5 +843,7 @@
     if (fpsElapsed >= 1) { $('fps').textContent = `${Math.round(frameCount / fpsElapsed)} FPS`; $('renderer-label').textContent = renderer.stats.renderer === 'WebGL' ? 'GPU' : 'CANVAS'; frameCount = 0; fpsElapsed = 0; }
     requestAnimationFrame(frame);
   }
-  loadBattle('cannae'); requestAnimationFrame(frame);
+  loadBattle('cannae');
+  if (!stored('fc-guide', '')) offerCoach();
+  requestAnimationFrame(frame);
 })();

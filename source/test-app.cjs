@@ -89,6 +89,10 @@ try {
     assert.equal(api().engine.formations.reduce((n, f) => n + f.count, 0), 10000);
     assert.equal(document.querySelectorAll('.unit-card').length, 12);
     assert.equal($('battle-name').textContent, 'Cannae');
+    // A first visit is offered the guided battle in place of the usual hint.
+    assert.equal(api().coach.offer, true); assert.equal($('coach').hidden, false); assert.equal($('map-hint').hidden, true);
+    assert.equal($('coach-actions').hidden, false); assert.equal(api().renderer.last ? api().renderer.last.opts.marks : null, null);
+    click('coach-later'); assert.equal(api().coach, null); assert.equal($('coach').hidden, true); assert.equal($('map-hint').hidden, false);
   });
   check('100,000-soldier engine and roster reset', () => {
     set('army-size', '100000'); tick(.2);
@@ -298,14 +302,59 @@ try {
     drag([f.x, f.y], [f.x + 60, f.y], { pointerType: 'touch' });
     assert.notEqual(ren.view.cx, before, 'A touch drag over an unselected formation pans'); assert.equal(f.x, start[0]);
     click('reset-view'); tapWorld(f.x, f.y, { pointerType: 'touch' }); assert.equal(api().selected.join(','), String(f.id));
-    drag([f.x, f.y], [f.x, f.y - 20], { pointerType: 'touch' });
-    assert.ok(Math.abs(f.y - start[1] + 20) < .5, 'A touch drag on the selected formation places it');
+    drag([f.x, f.y], [f.x, f.y - 40], { pointerType: 'touch' });
+    assert.ok(Math.abs(f.y - start[1] + 40) < .5, 'A touch drag on the selected formation places it');
+    // A click that wobbles a few pixels selects; it does not redeploy.
+    const [wx, wy] = screen(other.x, other.y), stood = [other.x, other.y];
+    pointEvent('pointerdown', wx, wy); pointEvent('pointermove', wx + 7, wy + 3); pointEvent('pointerup', wx + 7, wy + 3); tick(.05);
+    assert.equal(other.x, stood[0]); assert.equal(other.y, stood[1]); assert.equal(api().selected.join(','), String(other.id));
     // Once the battle begins the zone goes and drags select again.
     click('play-button'); tick(.2); click('play-button');
     assert.ok(!eng.deploying); assert.equal(ren.last.opts.deployment, null);
     const held = [f.x, f.y];
     drag([f.x, f.y], [f.x + 80, f.y - 60], {}, () => { assert.equal(ren.last.opts.deployPreview, null); assert.ok(ren.last.opts.selectionRect); });
     assert.ok(Math.hypot(f.x - held[0], f.y - held[1]) < 5, 'Formations cannot be dragged after the battle starts');
+  });
+  check('Guided first battle: every step, auto-pause, and a win', () => {
+    click('help-button'); click('guide-coach'); tick(.1);
+    const eng = api().engine, ren = api().renderer, f = id => eng.formations[id];
+    const step = () => api().coach.step, marks = () => [...ren.last.opts.marks].sort((a, b) => a - b).join(',');
+    const order = (id, target) => { tapWorld(f(id).x, f(id).y); tapWorld(f(target).x, f(target).y, { button: 2 }); tick(.05); };
+    const until = (test, seconds) => { for (let i = 0; i < seconds * 4 && !test(); i++) tick(.25); assert.ok(test(), 'The guide moves on'); };
+    assert.equal($('guide-dialog').open, false); assert.equal(eng.scenarioId, 'cannae'); assert.equal(eng.difficulty, 'drill'); assert.equal(api().side, 0);
+    assert.equal(step(), 0); assert.ok(map.classList.contains('guided')); assert.equal($('coach-actions').hidden, true);
+    assert.equal($('coach-step').textContent, `GUIDED BATTLE · 1 OF ${api().coach.steps}`); assert.equal(marks(), '6');
+    click('play-button'); assert.equal(api().running, false, 'The battle cannot start mid-setup'); assert.ok($('toast').textContent.includes('Finish this step'));
+    tapWorld(f(6).x, f(6).y); tick(.05); assert.equal(step(), 1); assert.equal(marks(), '12');
+    tapWorld(f(12).x, f(12).y, { button: 2 }); tick(.05); assert.equal(step(), 2); assert.equal($('coach-note').textContent, '1 of 4 sent');
+    assert.equal(marks(), '0,5,11,12,17');
+    order(0, 12); order(5, 17); assert.equal($('coach-note').textContent, '3 of 4 sent'); order(11, 17);
+    assert.equal(step(), 3); assert.equal(marks(), '2,3'); assert.ok($('formation-select').classList.contains('coach-target'));
+    tapWorld(f(2).x, f(2).y); tapWorld(f(3).x, f(3).y, { shiftKey: true }); set('formation-select', 'shieldwall'); tick(.05);
+    assert.equal(step(), 4); assert.ok($('play-button').classList.contains('coach-target')); assert.ok(!$('formation-select').classList.contains('coach-target'));
+    document.querySelector('[data-speed="4"]').click(); click('play-button'); tick(.2);
+    assert.equal(step(), 5); assert.ok(api().running);
+    until(() => step() >= 6, 40);
+    assert.equal(step(), 6); assert.equal(api().running, false, 'The guide pauses for the decision'); assert.equal(api().coach.held, true);
+    key('Escape', 'Escape'); [1, 4, 9, 8].forEach((id, i) => tapWorld(f(id).x, f(id).y, { shiftKey: i > 0 })); key('c', 'KeyC'); tick(.1);
+    assert.ok(step() >= 7); assert.ok(api().running, 'and resumes once the order is given');
+    until(() => step() >= 8, 60);
+    assert.equal(api().running, false);
+    const rider = eng.formations.find(v => v.team === 0 && v.type === 'cavalry' && v.count > 0 && !['routing', 'defeated'].includes(v.status));
+    const rear = eng.formations.filter(v => v.team === 1 && v.type === 'infantry' && v.count > 0 && !['routing', 'defeated'].includes(v.status)).sort((a, b) => a.y - b.y)[0];
+    assert.ok(ren.last.opts.marks.includes(rear.id), 'The rear rank is marked');
+    key('Escape', 'Escape'); tapWorld(rider.x, rider.y); tapWorld(rider.x, rider.y); tapWorld(rear.x, rear.y, { button: 2 }); tick(.1);
+    assert.equal(step(), 9); assert.ok(api().running);
+    until(() => !!eng.winner, 150);
+    tick(.2);
+    assert.equal(eng.winner, 'friendly', 'Following the guide wins the battle');
+    assert.equal(api().coach.over, true); assert.equal($('coach-title').textContent, 'That is the whole game'); assert.equal(ren.last.opts.marks, null);
+    click('coach-skip'); assert.equal(api().coach, null); assert.equal($('coach').hidden, true); assert.ok(!map.classList.contains('guided'));
+    // Restart keeps the guide; any other battle ends it.
+    click('help-button'); click('guide-coach'); tick(.1); tapWorld(api().engine.formations[6].x, api().engine.formations[6].y); tick(.05); assert.equal(step(), 1);
+    click('restart'); tick(.1); assert.equal(step(), 0); assert.equal(api().engine.difficulty, 'drill');
+    scenario(1); assert.equal(api().coach, null); assert.equal($('coach').hidden, true); assert.notEqual(api().engine.difficulty, 'drill');
+    document.querySelector('[data-speed="1"]').click();
   });
   check('Battle reports and after-action card', () => {
     scenario(0); const eng = api().engine; eng.charge(eng.formations.filter(f => f.team === 0).map(f => f.id));

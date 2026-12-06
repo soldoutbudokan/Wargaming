@@ -241,6 +241,10 @@ for (const [id, ratio] of [['cannae', 0.4], ['hastings', 0.5], ['austerlitz', 0.
   console.log(`${id} from the other side, no orders: ${passive.winner} after ${passive.time.toFixed(1)} seconds`);
 }
 
+// The guided battle uses its own gentle difficulty; unknown names fall back to the default.
+assert.equal(new BattleEngine({id: 'cannae', ratio: 0.4, difficulty: 'drill'}, 10000).difficulty, 'drill');
+assert.equal(new BattleEngine({id: 'cannae', ratio: 0.4, difficulty: 'nonsense'}, 10000).difficulty, 'veteran');
+
 // Deployment: before the first step the player may rearrange their army inside a zone.
 for (const [id, ratio] of [['cannae', 0.4], ['hastings', 0.5], ['austerlitz', 0.48]]) {
   for (const side of [0, 1]) {
