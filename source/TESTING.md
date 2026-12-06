@@ -1,3 +1,12 @@
+# Verification record — version 0.3
+
+- `npm test` passes: terrain, engine, renderer contract, and the JSDOM app harness. The app harness gained two groups (twelve in total): right-click orders, queued orders, facing drags, control groups, same-arm selection and hover tips; and a full battle through to the after-action card.
+- `node test-ui.cjs` passes in headless Chromium with WebGL on SwiftShader (software GL): 100,000 points drawn with no GL error, selection, left- and right-click orders, facing drag, hover tip, pause, formations, replay, all three scenarios, notes, and the 390×844 layout without horizontal overflow.
+- Scripted battles at 100,000 soldiers on the default difficulty: holding or charging everything loses in most cases; a double envelopment wins Cannae in about 216 s, an oblique attack wins Hastings in about 254 s, and holding the right while striking the Pratzen wins Austerlitz in about 209 s. A blind charge ends in 137–304 s.
+- Screenshots of all three battles were inspected at deployment, mid-battle, medium zoom, and close zoom at 1440×900, plus 100,000 soldiers and a 390×844 phone viewport.
+
+Not verified: frame rate on real GPUs (software GL gave 19–45 FPS here), browsers other than Chromium, and touch gestures on a physical device.
+
 # Verification record — version 0.2
 
 Completed during creation:

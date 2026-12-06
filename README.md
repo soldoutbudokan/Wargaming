@@ -6,14 +6,17 @@ A browser battle game with Cannae, Hastings, and Austerlitz scenarios, up to 100
 
 ## Controls
 
-- Select a formation on the field or in the bottom roster. Shift-click or drag a box to select more.
-- Click open ground to move; click an enemy to attack.
-- **Space** pauses or resumes; **A** selects all; **H** holds; **C** charges.
-- Scroll to zoom. Right-drag, middle-drag, or the arrow keys pan.
-- Choose **View troops** for a close view, or **Fit battlefield** to return.
-- On touch screens, tap to select and command, drag to pan, and use the zoom buttons.
+- Click a formation on the field or in the roster to select it. Shift-click or drag a box to select more; double-click to take every formation of the same arm.
+- Right-click (or click) open ground to move, an enemy to attack. Hold the right button and drag to set the line's facing. **Shift** queues orders.
+- **Space** pauses or resumes; **A** selects all; **H** holds; **C** charges; **Ctrl+1–9** saves a group and **1–9** recalls it.
+- Scroll to zoom. Middle-drag, Alt-drag, the arrow keys, or the minimap pan.
+- On touch screens, tap to select and command, drag to pan, and pinch to zoom.
 
-Terrain, fatigue, cohesion, ammunition, reloads, cavalry momentum, cover, and elevation affect combat. The simulation runs by formation; the individual soldier marks are rendered separately. Frame rate depends on your device.
+## How battles are won
+
+Armies break before they die. Each formation has a quality and armour class; morale falls under casualties, flank and rear attacks, a dead general, or neighbours running. Broken formations may rally if nobody chases them. When enough of an army has broken, the rest collapses.
+
+Each battle has a ground objective (the Roman triarii, Senlac ridge, the Pratzen Heights) and its own conditions, such as the morning fog at Austerlitz. The opponent can be set to cautious, seasoned, or ruthless. Terrain, fatigue, cohesion, ammunition, reloads, cavalry momentum, cover, and elevation affect combat. The simulation runs by formation; the individual soldier marks are rendered separately. Frame rate depends on your device.
 
 ## GitHub Pages
 

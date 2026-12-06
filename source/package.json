@@ -1,6 +1,6 @@
 {
   "name": "field-command",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "description": "Historical battle sandbox with terrain, morale, fatigue and up to 100,000 rendered soldiers",
   "scripts": {

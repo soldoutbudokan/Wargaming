@@ -195,6 +195,48 @@ try {
     key('a', 'KeyA'); assert.equal(api().selected.length, 12); key('h', 'KeyH');
     assert.ok(api().engine.formations.filter(f => f.team === 0).every(f => f.command === 'hold'));
   });
+  check('Right-click orders, queue, facing drag, groups, and same-arm select', () => {
+    bounds = { left: 274, top: 124, width: 1040, height: 580 }; api().renderer.resize();
+    scenario(0); const eng = api().engine, ren = api().renderer, f = eng.formations[0];
+    const screen = (x, y) => { const p = ren.worldToScreen(x, y); return [bounds.left + p.x, bounds.top + p.y]; };
+    tapWorld(f.x, f.y); assert.equal(api().selected.join(','), '0');
+    tapWorld(f.x - 60, f.y - 150, { button: 2 });
+    assert.equal(f.command, 'move'); assert.equal(f._orders.length, 0);
+    tapWorld(f.x + 80, f.y - 260, { button: 2, shiftKey: true });
+    assert.equal(f._orders.length, 1, 'Shift queues a second order');
+    const [sx, sy] = screen(400, 700);
+    pointEvent('pointerdown', sx, sy, { button: 2 }); pointEvent('pointermove', sx + 60, sy, { button: 2 }); tick(.05);
+    assert.ok(ren.last.opts.facingPreview, 'Dragging shows where the line will face');
+    pointEvent('pointerup', sx + 60, sy, { button: 2 });
+    assert.ok(Math.abs(f._faceAngle) < .05, 'Formation will face along the drag');
+    assert.equal(f._orders.length, 0, 'A plain order replaces the queue');
+    const foe = eng.formations[14]; tapWorld(foe.x, foe.y, { button: 2 });
+    assert.equal(f.command, 'attack'); assert.ok(f.targetId >= 12, 'Right-clicking an enemy attacks it');
+    const struck = eng.formations[f.targetId];
+    const peer = eng.formations[1]; tapWorld(peer.x, peer.y); tapWorld(peer.x, peer.y);
+    const arm = eng.formations.filter(v => v.team === 0 && v.type === peer.type).map(v => v.id);
+    assert.equal([...api().selected].sort((a, b) => a - b).join(','), arm.join(','), 'Double-click takes every formation of that arm');
+    const chord = (code, extra) => document.dispatchEvent(new window.KeyboardEvent('keydown', { key: code.slice(-1), code, bubbles: true, cancelable: true, ...extra }));
+    chord('Digit1', { ctrlKey: true }); key('Escape', 'Escape'); assert.equal(api().selected.length, 0);
+    chord('Digit1'); assert.equal([...api().selected].sort((a, b) => a - b).join(','), arm.join(','), 'Number key recalls the group');
+    const [hx, hy] = screen(foe.x, foe.y); pointEvent('pointermove', hx, hy); tick(.05);
+    assert.equal(api().hoverId, struck.id); assert.equal($('hover-tip').hidden, false);
+    assert.ok($('hover-tip').textContent.includes(struck.name));
+  });
+  check('Battle reports and after-action card', () => {
+    scenario(0); const eng = api().engine; eng.charge(eng.formations.filter(f => f.team === 0).map(f => f.id));
+    click('play-button');
+    for (let i = 0; i < 260 && !eng.winner; i++) tick(1);
+    assert.ok(eng.winner, 'A charged battle reaches a result');
+    tick(.2);
+    assert.equal($('result-card').hidden, false);
+    assert.ok($('event-feed').children.length > 0, 'Routs are reported in the feed');
+    assert.equal($('result-stats').children.length, 4);
+    assert.equal($('result-chart').querySelectorAll('path').length, 2, 'One line per army');
+    assert.ok(!/NaN|undefined/.test($('result-card').textContent + $('result-chart').innerHTML));
+    click('result-next'); assert.equal(eng === api().engine, false); assert.equal(api().engine.scenarioId, 'hastings');
+    assert.equal($('result-card').hidden, true);
+  });
   console.log(JSON.stringify({ passed: true, method: 'JSDOM DOM/app/engine integration with a mocked renderer and controlled animation clock; not browser or graphics verification', checks, errors }, null, 2));
 } catch (error) {
   console.error(JSON.stringify({ passed: false, completedChecks: checks, message: error.message, stack: error.stack, errors }, null, 2));

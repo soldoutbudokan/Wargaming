@@ -1,6 +1,6 @@
 # Field Command
 
-A standalone, offline browser strategy prototype inspired by historical battles. Version 0.2 adds terrain, fatigue, formation cohesion, period weapons, and visible volleys. Command formations in a cartographic battlefield, pause to plan, and watch a recording of your battle.
+A standalone, offline browser strategy prototype inspired by historical battles. Version 0.3 reworks the battle model (quality, armour, flanks, generals, rallies, objectives), the battlefield art, and the controls. Command formations on a relief-shaded battlefield, pause to plan, and watch a recording of your battle.
 
 ## Play
 
@@ -8,10 +8,12 @@ Open **index.html** in a modern browser. No installation, build step, account, s
 
 1. Choose Cannae, Hastings, or Austerlitz.
 2. Choose 1,000, 10,000, 25,000, 50,000, or 100,000 soldiers.
-3. Select a formation on the field or in the bottom roster. Shift-click to select several; drag a box to select a group.
-4. Click the field to move; click an enemy to attack. Begin the battle when ready.
-5. Check fatigue, cohesion, ammunition, and terrain in the condition panel. Hold away from combat to rest, and protect ranged troops with clear firing lanes.
-6. Use **View troops** for a close view; **Fit battlefield** returns to the tactical view. Pause at any time to plan, then review the recording with Replay.
+3. Pick the opponent: cautious, seasoned, or ruthless.
+4. Select a formation on the field or in the bottom roster. Shift-click to select several; drag a box to select a group; double-click to take every formation of the same arm.
+5. Right-click (or click) the field to move; right-click an enemy to attack. Drag with the right button to choose the facing. Shift queues orders. Begin the battle when ready.
+6. Watch the banners: the top bar is strength, the lower bar morale. A red triangle marks a flanked formation, a white flag a rout, a star the general.
+7. Check fatigue, cohesion, ammunition, and terrain in the condition panel. Hold away from combat to rest, and protect ranged troops with clear firing lanes.
+8. Use **View troops** for a close view; **Fit battlefield** returns to the tactical view. Pause at any time to plan, then review the recording with Replay. The after-action card charts both armies' fighting strength over time.
 
 | Control | Action |
 | --- | --- |
@@ -20,18 +22,27 @@ Open **index.html** in a modern browser. No installation, build step, account, s
 | H | Hold position |
 | C | Charge nearest enemies |
 | Escape | Clear selection |
+| Right-click | Move, or attack the enemy under the pointer |
+| Right-drag | Move and face along the drag |
+| Shift + order | Queue the order after the current one |
+| Double-click | Select every formation of the same arm |
+| Ctrl+1–9, 1–9 | Save and recall a control group |
 | Mouse wheel, + / − | Zoom |
-| Right/middle drag, arrow keys | Pan |
+| Middle drag, Alt-drag, arrow keys, minimap | Pan |
 | ? | Open the field guide |
-| Touch | Tap to select/order; drag to pan; use zoom buttons |
+| Touch | Tap to select/order; drag to pan; pinch to zoom |
 
 Selecting a new scenario, changing soldier count, or resetting clears the current battle and recording. Opening a dialog or leaving the tab pauses the battle. Replay preserves the live battle; return to it to continue. Replays last for the current page session and are not saved across reloads.
 
 ## What's implemented
 
 - Three distinct deployments, named formations, historical notes with source links, and scenario-specific enemy behavior.
-- Infantry, cavalry, bowmen/slingers, musket infantry, and artillery crews; movement, attack, charge, hold, line/column formations, and musket infantry squares.
-- Deterministic combat, casualties, morale, fatigue, cohesion, retreat, flanking/rear attacks, and victory/defeat.
+- Infantry, cavalry, bowmen/slingers, musket infantry, and artillery crews; movement, attack, charge, hold, queued orders with a chosen facing, line/column formations, shield walls, and musket infantry squares.
+- Deterministic combat between formation footprints: several opponents at once, front/flank/rear decided by position, pushback, quality and armour classes, casualties, morale, fatigue, and cohesion.
+- Routs, pursuit, rallies, generals whose loss shakes an army, army-wide collapse, a ground objective in each battle, and morning fog at Austerlitz.
+- An opponent that keeps a line, guards its flanks, screens with skirmishers, commits reserves, and hunts exposed flanks, at three difficulty levels.
+- Relief-shaded terrain with fields, roads, villages, and camps; per-battle army colours; soldiers that lean into melee and scatter when they run; dust, smoke, arrows, and lasting marks on the ground.
+- A battle feed, hover tooltips, a minimap, control groups, and an after-action report.
 - Finite ammunition, reload cycles, facing arcs, firing lanes, arrows, musket volleys, and cannon effects.
 - Rivers with fords, blocked ponds, route finding, woodland cover, mud, and elevation advantages.
 - A selected-formation condition panel and close views with distinct soldier, horse, and gun silhouettes.
@@ -43,7 +54,7 @@ Selecting a new scenario, changing soldier count, or resetting clears the curren
 
 This is a 2D prototype, not a full 3D Total War equivalent. The simulation runs **24 formations**, not 100,000 independent AI agents. Each living soldier has a render vertex. Cached WebGL point buffers draw all soldier marks; a cached Canvas renderer is available when WebGL cannot initialize. Frame rate depends on the browser and hardware; there is no universal 60 FPS guarantee.
 
-Terrain remains a schematic interpretation rather than a surveyed historical map. Water blocks formation centers; troops use ford crossings, forests provide cover and obstruct sight, mud slows movement, and elevation affects combat. Formation footprints and soldier-level collisions are still simplified. There is no independent pathfinding for each soldier, 3D animation rig, campaign, multiplayer, or audio.
+Terrain remains a schematic interpretation rather than a surveyed historical map. Water blocks formation centers; troops use ford crossings, forests provide cover and obstruct sight, mud slows movement, and elevation affects combat. Formation footprints and soldier-level collisions are still simplified. There is no independent pathfinding for each soldier, 3D animation rig, campaign, multiplayer, or audio. You always command the same side in each battle.
 
 Historical locations, battle context, and tactical inspiration are real; army totals, unit mixes, positions, weapon ranges, reload times, fatigue rates, and casualty rates are adjusted for play. Ammunition is measured in formation volleys. Artillery soldier counts represent crews, not a count of guns. This is a game model, not a validated military or historical simulation.
 
@@ -100,7 +111,7 @@ npx playwright install chromium
 node test-ui.cjs
 ```
 
-You can set `BROWSER_EXECUTABLE` to an existing Chromium executable. Browser tests write desktop/mobile preview PNGs beside the source. They cover soldier counts, WebGL errors, selection, orders, pause, replay, scenario changes, and mobile selection.
+You can set `BROWSER_EXECUTABLE` to an existing Chromium executable. Browser tests write desktop/mobile preview PNGs beside the source. They cover soldier counts, WebGL errors, selection, left- and right-click orders, facing drags, hover tips, pause, replay, scenario changes, and mobile selection and overflow.
 
 Build the single-file edition:
 

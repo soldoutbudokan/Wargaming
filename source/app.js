@@ -10,6 +10,7 @@
     pause: '<path d="M8 4v16M16 4v16"/>',
     restart: '<path d="M3 11a9 9 0 1 1 2.6 7M3 4v7h7"/>',
     replay: '<path d="M3 10a9 9 0 1 1 2 8M3 4v6h6"/><path d="m10 8 6 4-6 4V8Z"/>',
+    help: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9.2a2.6 2.6 0 1 1 3.7 2.4c-.8.4-1.2 1-1.2 1.9M12 17v.3"/>',
     fit: '<path d="M8 3H3v5m13-5h5v5M3 16v5h5m8 0h5v-5"/><path d="M9 12h6m-3-3v6"/>',
     move: '<path d="M12 3v18M3 12h18M8 7l4-4 4 4M8 17l4 4 4-4M7 8l-4 4 4 4m10-8 4 4-4 4"/>',
     shield: '<path d="M12 3 3 7v5c0 5 9 9 9 9s9-4 9-9V7L12 3Z"/><path d="M12 7v10"/>',
@@ -23,7 +24,7 @@
   const icon = name => `<svg viewBox="0 0 24 24" aria-hidden="true">${paths[name] || paths.infantry}</svg>`;
   document.querySelectorAll('[data-icon]').forEach(el => el.innerHTML = icon(el.dataset.icon));
 
-  const map = $('map-container');
+  const map = $('map-container'), mini = $('minimap');
   let renderer;
   try { renderer = new BattleRenderer(map); }
   catch (error) { map.innerHTML = '<p style="padding:40px">The battlefield could not start. Please try a browser with Canvas support.</p>'; console.error(error); return; }
@@ -31,11 +32,16 @@
   const RECORD_INTERVAL = .25;
   let selected = new Set(), snapshots = [], nextSnapshot = RECORD_INTERVAL;
   let replayMode = false, replayPlaying = false, replayCursor = 0, replayTime = 0;
-  let pointer = null, selectionRect = null, lastFrame = 0, accumulator = 0;
-  let uiElapsed = 0, frameCount = 0, fpsElapsed = 0, toastTimer;
-  let savedRunning = false;
+  let pointer = null, selectionRect = null, facingPreview = null, hoverId = null, lastFrame = 0, accumulator = 0;
+  let uiElapsed = 0, frameCount = 0, frameIndex = 0, fpsElapsed = 0, toastTimer;
+  let savedRunning = false, lastEvent = null, lastClick = {id: null, time: 0};
+  let zoomPending = 1, zoomX = 0, zoomY = 0, panX = 0, panY = 0;
+  const groups = new Map();
   const cardNodes = new Map();
-  const isViable = f => f.count > 0 && !['routing', 'defeated'].includes(f.status);
+  const isViable = f => !!f && f.count > 0 && !['routing', 'defeated'].includes(f.status);
+  const isPresent = f => !!f && f.count > 0 && !f.fled && f.status !== 'defeated';
+  const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
+
   function currentFormations() {
     if (!replayMode) return engine.formations;
     const index = Math.min(Math.floor(replayCursor), snapshots.length - 1);
@@ -43,33 +49,34 @@
     const fraction = replayCursor - index;
     return first.formations.map((f, i) => {
       const n = next.formations[i];
-      const deltaAngle = Math.atan2(Math.sin(n.angle - f.angle), Math.cos(n.angle - f.angle));
-      return {...f, x:f.x+(n.x-f.x)*fraction, y:f.y+(n.y-f.y)*fraction,
-        angle:f.angle+deltaAngle*fraction, count:Math.round(f.count+(n.count-f.count)*fraction),
-        width:f.width+(n.width-f.width)*fraction, depth:f.depth+(n.depth-f.depth)*fraction,
-        morale:f.morale+(n.morale-f.morale)*fraction,
-        fatigue:(f.fatigue||0)+((n.fatigue||0)-(f.fatigue||0))*fraction,
-        cohesion:(f.cohesion??100)+((n.cohesion??100)-(f.cohesion??100))*fraction};
+      return {...f, x: f.x + (n.x - f.x) * fraction, y: f.y + (n.y - f.y) * fraction,
+        angle: f.angle + wrap(n.angle - f.angle) * fraction, count: Math.round(f.count + (n.count - f.count) * fraction),
+        width: f.width + (n.width - f.width) * fraction, depth: f.depth + (n.depth - f.depth) * fraction,
+        morale: f.morale + (n.morale - f.morale) * fraction,
+        fatigue: (f.fatigue || 0) + ((n.fatigue || 0) - (f.fatigue || 0)) * fraction,
+        cohesion: (f.cohesion ?? 100) + ((n.cohesion ?? 100) - (f.cohesion ?? 100)) * fraction};
     });
   }
 
   function setReplayTime(time) {
-    replayTime = Math.max(snapshots[0].time,Math.min(snapshots[snapshots.length-1].time,time));
-    let lo=0, hi=snapshots.length-1;
-    while(lo<hi){const mid=Math.ceil((lo+hi)/2);if(snapshots[mid].time<=replayTime)lo=mid;else hi=mid-1;}
-    const next=Math.min(lo+1,snapshots.length-1),span=snapshots[next].time-snapshots[lo].time;
-    replayCursor=lo+(span>0?(replayTime-snapshots[lo].time)/span:0);
+    replayTime = Math.max(snapshots[0].time, Math.min(snapshots[snapshots.length - 1].time, time));
+    let lo = 0, hi = snapshots.length - 1;
+    while (lo < hi) { const mid = Math.ceil((lo + hi) / 2); if (snapshots[mid].time <= replayTime) lo = mid; else hi = mid - 1; }
+    const next = Math.min(lo + 1, snapshots.length - 1), span = snapshots[next].time - snapshots[lo].time;
+    replayCursor = lo + (span > 0 ? (replayTime - snapshots[lo].time) / span : 0);
   }
 
   function currentEffects() {
-    if(!replayMode)return engine.effects||[];
-    const i=Math.floor(replayCursor), seen=new Set();
-    return [...(snapshots[i].effects||[]),...(snapshots[Math.min(i+1,snapshots.length-1)].effects||[])].filter(e=>{
-      if(seen.has(e.id)||replayTime<e.time||replayTime>e.time+e.life)return false;
-      seen.add(e.id);return true;
+    if (!replayMode) return engine.effects || [];
+    const i = Math.floor(replayCursor), seen = new Set();
+    return [...(snapshots[i].effects || []), ...(snapshots[Math.min(i + 1, snapshots.length - 1)].effects || [])].filter(e => {
+      if (seen.has(e.id) || replayTime < e.time || replayTime > e.time + e.life) return false;
+      seen.add(e.id); return true;
     });
   }
-  const unitRole=f=>f.type==='artillery'?'Artillery crew':f.weapon==='musket'?'Musket infantry':f.type==='cavalry'?'Cavalry':f.weapon==='sling'?'Slingers':f.weapon==='bow'?'Archers':'Infantry';
+  const unitRole = f => f.type === 'artillery' ? 'Artillery crew' : f.weapon === 'musket' ? 'Musket infantry' : f.type === 'cavalry' ? 'Cavalry' : f.weapon === 'sling' ? 'Slingers' : f.weapon === 'bow' ? 'Archers' : 'Infantry';
+  const moraleWord = f => f.status === 'routing' ? 'Routing' : f.morale >= 70 ? 'Steady' : f.morale >= 45 ? 'Shaken' : f.morale >= 28 ? 'Wavering' : 'Close to breaking';
+  const canTake = (f, stance) => stance === 'square' ? f.weapon === 'musket' : stance === 'shieldwall' ? f.type === 'infantry' && (f.weapon === 'sword' || f.weapon === 'spear') : true;
 
   function toast(message) {
     $('toast').textContent = message;
@@ -78,44 +85,85 @@
     toastTimer = setTimeout(() => $('toast').classList.remove('visible'), 2600);
   }
 
+  function feed(message, tone) {
+    const line = document.createElement('div');
+    line.className = tone; line.textContent = message;
+    $('event-feed').append(line);
+    while ($('event-feed').children.length > 5) $('event-feed').firstChild.remove();
+    setTimeout(() => line.remove(), 9000);
+  }
+
+  // Turn the engine's event log into short battlefield reports.
+  function pumpEvents() {
+    const events = engine.events || [];
+    const start = lastEvent ? events.indexOf(lastEvent) + 1 : 0;
+    for (let i = start; i < events.length; i++) {
+      const e = events[i], ours = e.team === 0;
+      if (e.type === 'rout') feed(ours ? `${e.name} has broken and is running.` : `${scenario.enemy}: ${e.name} breaks and runs.`, ours ? 'bad' : 'good');
+      else if (e.type === 'general') feed(ours ? `${e.name} has broken. Your army loses heart.` : `${e.name} has broken. The ${scenario.enemy} army wavers.`, ours ? 'bad' : 'key');
+      else if (e.type === 'rally') feed(ours ? `${e.name} has rallied.` : `${scenario.enemy}: ${e.name} has rallied.`, ours ? 'good' : 'bad');
+      else if (e.type === 'collapse') feed(ours ? 'Your army is collapsing.' : `The ${scenario.enemy} army is collapsing. Press them.`, ours ? 'bad' : 'key');
+      else if (e.type === 'objective') feed(ours ? `${e.name} is yours. The enemy is shaken.` : `${e.name} is lost.`, ours ? 'key' : 'bad');
+    }
+    if (events.length) lastEvent = events[events.length - 1];
+  }
+
   function createCards() {
     $('unit-roster').replaceChildren(); cardNodes.clear();
     engine.formations.filter(f => f.team === 0).forEach(f => {
       const button = document.createElement('button');
-      button.className = 'unit-card'; button.dataset.id = f.id;
-      button.innerHTML = `<span class="unit-top"><span class="unit-symbol">${icon(f.weapon==='musket'?'musket':f.type)}</span><span class="unit-count"></span></span><span class="unit-name"></span><span class="unit-status"></span><span class="morale-track"><span></span></span>`;
+      button.className = 'unit-card' + (f.general ? ' general' : ''); button.dataset.id = f.id;
+      button.innerHTML = `<span class="unit-symbol">${icon(f.weapon === 'musket' ? 'musket' : f.type)}</span><span class="unit-name"></span><span class="unit-count"></span><span class="unit-status"></span><span class="unit-bars"><span class="strength-track"><span></span></span><span class="morale-track"><span></span></span></span>`;
       button.querySelector('.unit-name').textContent = f.name;
       button.addEventListener('click', event => {
         if (replayMode) return;
         if (!isViable(f)) { toast('This formation has left the fight.'); return; }
         selectIds([f.id], event.shiftKey || event.metaKey || event.ctrlKey);
       });
+      button.addEventListener('dblclick', () => { if (isViable(f) && renderer.view) { renderer.view.cx = f.x; renderer.view.cy = f.y; } });
       cardNodes.set(f.id, button); $('unit-roster').append(button);
     });
   }
 
+  function setBriefing(open) {
+    $('briefing-card').classList.toggle('collapsed', !open);
+    $('briefing-toggle').textContent = open ? '–' : '+';
+    $('briefing-toggle').setAttribute('aria-expanded', String(open));
+    $('briefing-toggle').setAttribute('aria-label', open ? 'Hide the briefing' : 'Show the briefing');
+  }
+
   function loadBattle(id, total = +$('army-size').value) {
     scenario = BATTLES.find(s => s.id === id) || BATTLES[0];
-    engine = new BattleEngine(scenario, total);
+    engine = new BattleEngine({...scenario, difficulty: $('difficulty').value}, total);
     running = false; started = false; replayMode = false; replayPlaying = false;
-    selected.clear(); accumulator = 0; replayCursor = 0; replayTime = 0;
+    selected.clear(); groups.clear(); accumulator = 0; replayCursor = 0; replayTime = 0;
+    lastEvent = null; hoverId = null; selectionRect = null; facingPreview = null; zoomPending = 1; panX = panY = 0;
     snapshots = [engine.snapshot()]; nextSnapshot = RECORD_INTERVAL;
-    $('replay-tray').hidden = true; $('result-card').hidden = true;
-    $('army-size').value = total; $('size-value').textContent = format(total);
-    const squareOption=$('formation-select').querySelector('option[value="square"]');
-    squareOption.hidden=scenario.id!=='austerlitz';squareOption.disabled=scenario.id!=='austerlitz';
-    squareOption.textContent='Square · muskets';
-    $('formation-select').value='line';
-    const copy = {'era':scenario.era,'battle-name':scenario.name,'location':scenario.location,'commander':scenario.commander,'army-name':scenario.friendly,'briefing':scenario.briefing,'history':scenario.history,'friendly-label':scenario.friendly.toUpperCase(),'enemy-label':scenario.enemy.toUpperCase(),'map-kicker':scenario.war,'map-title':scenario.mapTitle};
-    Object.entries(copy).forEach(([id,text]) => $(id).textContent = text);
-    renderer.setScenario(scenario,engine.terrain); renderer.setFormations(engine.formations); renderer.resetView();
+    $('replay-tray').hidden = true; $('result-card').hidden = true; $('hover-tip').hidden = true;
+    $('army-size').value = total;
+    for (const [stance, label] of [['square', 'Square · muskets'], ['shieldwall', 'Shield wall']]) {
+      const option = $('formation-select').querySelector(`option[value="${stance}"]`);
+      const available = engine.formations.some(f => f.team === 0 && canTake(f, stance));
+      option.hidden = !available; option.disabled = !available; option.textContent = label;
+    }
+    $('formation-select').value = 'line';
+    const copy = {'era': scenario.era, 'battle-name': scenario.name, 'location': scenario.location, 'commander': scenario.commander, 'army-name': scenario.friendly, 'briefing': scenario.briefing, 'history': scenario.history, 'friendly-label': scenario.friendly.toUpperCase(), 'enemy-label': scenario.enemy.toUpperCase(), 'map-kicker': scenario.war, 'map-title': scenario.mapTitle,
+      'objective-text': scenario.objective || 'Break the opposing army\'s morale.'};
+    Object.entries(copy).forEach(([id, text]) => $(id).textContent = text);
+    const palette = (BattleRenderer.PALETTES || {})[scenario.id];
+    if (palette) {
+      document.documentElement.style.setProperty('--friendly', palette.teams[0].main);
+      document.documentElement.style.setProperty('--enemy', palette.teams[1].main);
+    }
+    renderer.setScenario(scenario, engine.terrain); renderer.setFormations(engine.formations); renderer.resetView();
+    $('event-feed').replaceChildren(); setBriefing(true);
     createCards(); updateUI();
     // A read-only status surface for browser verification and diagnostics.
     window.fieldCommand = {
       get engine() { return engine; }, get renderer() { return renderer; },
       get selected() { return [...selected]; }, get running() { return running; },
       get recordingLength() { return snapshots.length; }, get replayMode() { return replayMode; },
-      get replayCursor() { return replayCursor; }
+      get replayCursor() { return replayCursor; }, get hoverId() { return hoverId; }
     };
   }
 
@@ -144,7 +192,19 @@
     if (!requireSelection()) return;
     if (action === 'hold') { engine.hold([...selected]); toast(`${selected.size} formation${selected.size > 1 ? 's' : ''} holding position.`); }
     if (action === 'charge') { engine.charge([...selected]); toast('Charge ordered. Cavalry moves fastest.'); }
-    if (action === 'move') toast('Click open ground to move. Click an enemy to attack.');
+    if (action === 'move') toast('Right-click or click open ground to move. Click an enemy to attack.');
+    updateUI();
+  }
+
+  // Move to a point, or attack the enemy formation under it.
+  function issueOrder(world, hit, options = {}) {
+    if (!requireSelection()) return;
+    const target = hit && hit.team === 1 ? hit : null;
+    if (!target && engine.terrain && engine.terrain.sample(world.x, world.y).blocked) { toast('Deep water blocks movement. Choose a bank or marked ford.'); return; }
+    engine.order([...selected], world.x, world.y, target ? target.id : null, options);
+    const queued = options.queue ? 'Queued: ' : '';
+    toast(target ? `${queued}${target.status === 'routing' ? 'Pursue' : 'Attack'} ${target.name}.`
+      : `${queued}${Number.isFinite(options.facing) ? 'Move and face ordered' : 'Move ordered'}${running ? '.' : ' · starts when the battle runs.'}`);
     updateUI();
   }
 
@@ -154,24 +214,74 @@
       replayPlaying = !replayPlaying; updateUI(); return;
     }
     if (engine.winner) return;
-    running = !running; started = true; accumulator = 0;
+    running = !running; accumulator = 0;
+    if (!started) { started = true; setBriefing(false); $('map-hint').hidden = true; }
     updateUI();
     if (!running) toast('Tactical pause. You can still give orders.');
   }
 
   function recordSnapshot(force = false) {
     if (engine.time >= nextSnapshot || force) {
-      if(!force || engine.time>snapshots[snapshots.length-1].time+.001) snapshots.push(engine.snapshot());
-      nextSnapshot = (Math.floor(engine.time/RECORD_INTERVAL)+1)*RECORD_INTERVAL;
+      if (!force || engine.time > snapshots[snapshots.length - 1].time + .001) snapshots.push(engine.snapshot());
+      nextSnapshot = (Math.floor(engine.time / RECORD_INTERVAL) + 1) * RECORD_INTERVAL;
     }
+  }
+
+  // Strength of both armies over the battle, with a crosshair readout.
+  function drawResultChart() {
+    const host = $('result-chart'), W = 472, H = 132, left = 42, right = 14, top = 10, bottom = 22;
+    const stride = Math.max(1, Math.ceil(snapshots.length / 160));
+    const data = snapshots.filter((_, i) => i % stride === 0 || i === snapshots.length - 1)
+      .map(s => ({t: s.time, a: s.friendlyActive || 0, b: s.enemyActive || 0}));
+    const peak = Math.max(1, ...data.map(d => Math.max(d.a, d.b))), span = Math.max(1, data[data.length - 1].t);
+    const step = Math.pow(10, Math.floor(Math.log10(peak))), top3 = Math.ceil(peak / step) * step;
+    const x = t => left + (W - left - right) * t / span, y = v => top + (H - top - bottom) * (1 - v / top3);
+    const line = key => data.map((d, i) => `${i ? 'L' : 'M'}${x(d.t).toFixed(1)} ${y(d[key]).toFixed(1)}`).join('');
+    const end = data[data.length - 1], upper = end.a >= end.b ? 'a' : 'b';
+    const names = {a: scenario.friendly, b: scenario.enemy}, colors = {a: 'var(--friendly)', b: 'var(--enemy)'};
+    // End labels stay inside the plot and clear of each other.
+    const lower = upper === 'a' ? 'b' : 'a', labelY = {};
+    labelY[lower] = Math.min(H - bottom - 6, y(end[lower]) + 15);
+    labelY[upper] = Math.max(top + 9, Math.min(y(end[upper]) - 8, labelY[lower] - 13));
+    const grid = [0, .5, 1].map(f => `<line x1="${left}" x2="${W - right}" y1="${y(top3 * f)}" y2="${y(top3 * f)}" stroke="rgba(236,229,208,${f ? .09 : .25})"/><text x="${left - 6}" y="${y(top3 * f) + 3.5}" text-anchor="end">${format(top3 * f)}</text>`).join('');
+    const ticks = [0, .5, 1].map(f => `<text x="${x(span * f)}" y="${H - 6}" text-anchor="${f === 0 ? 'start' : f === 1 ? 'end' : 'middle'}">${clock(span * f)}</text>`).join('');
+    const series = ['a', 'b'].map(key => `<path d="${line(key)}" fill="none" stroke="${colors[key]}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/><circle cx="${x(end.t)}" cy="${y(end[key])}" r="4" fill="${colors[key]}" stroke="#171c21" stroke-width="2"/><text class="label" x="${x(end.t) - 9}" y="${labelY[key]}" text-anchor="end">${names[key]} ${format(end[key])}</text>`).join('');
+    host.innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Soldiers still fighting over time for ${names.a} and ${names.b}">${grid}${ticks}${series}<g class="cross" visibility="hidden"><line y1="${top}" y2="${H - bottom}" stroke="rgba(236,229,208,.5)"/><circle r="4" fill="${colors.a}" stroke="#171c21" stroke-width="2"/><circle r="4" fill="${colors.b}" stroke="#171c21" stroke-width="2"/></g></svg><div class="chart-tip" hidden></div>`;
+    $('result-legend').innerHTML = `<span><i style="background:${colors.a}"></i>${names.a}</span><span><i style="background:${colors.b}"></i>${names.b}</span>`;
+    const svg = host.querySelector('svg'), cross = host.querySelector('.cross'), tip = host.querySelector('.chart-tip');
+    const [rule, dotA, dotB] = cross.children;
+    svg.onpointermove = event => {
+      const box = svg.getBoundingClientRect(), px = (event.clientX - box.left) / box.width * W;
+      const time = Math.max(0, Math.min(span, (px - left) / (W - left - right) * span));
+      const d = data.reduce((best, item) => Math.abs(item.t - time) < Math.abs(best.t - time) ? item : best, data[0]);
+      rule.setAttribute('x1', x(d.t)); rule.setAttribute('x2', x(d.t));
+      dotA.setAttribute('cx', x(d.t)); dotA.setAttribute('cy', y(d.a)); dotB.setAttribute('cx', x(d.t)); dotB.setAttribute('cy', y(d.b));
+      cross.setAttribute('visibility', 'visible');
+      tip.hidden = false;
+      tip.innerHTML = `${clock(d.t)} · <i style="background:${colors.a}"></i>${format(d.a)} · <i style="background:${colors.b}"></i>${format(d.b)}`;
+      tip.style.left = `${Math.min(box.width - 150, Math.max(0, x(d.t) / W * box.width + 8))}px`;
+    };
+    svg.onpointerleave = () => { cross.setAttribute('visibility', 'hidden'); tip.hidden = true; };
   }
 
   function finishBattle() {
     running = false; recordSnapshot(true);
-    const won = engine.winner === 'friendly';
-    $('result-title').textContent = engine.winner === 'draw' ? 'A hard-fought draw' : won ? 'The field is yours.' : 'Your army retreats.';
-    const stats = engine.getStats();
-    $('result-description').textContent = `${stats.resultReason==='time_limit'?'Time limit reached; remaining combat strength decides the field. ':''}${clock(engine.time)} on the field. ${format(stats.friendly)} of your ${format(stats.friendlyInitial)} soldiers survived, including those who retreated.`;
+    const stats = engine.getStats(), won = engine.winner === 'friendly';
+    const ours = stats.friendlyInitial - stats.friendly, theirs = stats.enemyInitial - stats.enemy;
+    const ourShare = ours / Math.max(1, stats.friendlyInitial), theirShare = theirs / Math.max(1, stats.enemyInitial);
+    $('result-kicker').textContent = won ? 'THE FIELD IS WON' : engine.winner === 'draw' ? 'NEITHER SIDE GIVES WAY' : 'THE FIELD FALLS SILENT';
+    $('result-title').textContent = engine.winner === 'draw' ? 'A hard-fought draw' : !won ? 'Your army retreats.'
+      : ourShare < .12 ? 'A decisive victory.' : ourShare > theirShare ? 'A costly victory.' : 'The field is yours.';
+    $('result-description').textContent = `${stats.resultReason === 'time_limit' ? 'Time limit reached; remaining strength and held ground decide the field. ' : ''}${clock(engine.time)} on the field. ${format(stats.friendly)} of your ${format(stats.friendlyInitial)} soldiers survived, including those who retreated.`;
+    const mine = engine.formations.filter(f => f.team === 0), foes = engine.formations.filter(f => f.team === 1);
+    const best = mine.reduce((a, b) => (b.kills || 0) > (a.kills || 0) ? b : a, mine[0]);
+    const broken = list => list.filter(f => !isViable(f)).length;
+    $('result-stats').innerHTML = `<div><span>Your losses</span><b>${format(ours)}</b><small>${Math.round(ourShare * 100)}% of the army</small></div>
+      <div><span>${scenario.enemy} losses</span><b>${format(theirs)}</b><small>${Math.round(theirShare * 100)}% of the army</small></div>
+      <div><span>Formations broken</span><b>${broken(foes)} / ${foes.length}</b><small>yours: ${broken(mine)} / ${mine.length}</small></div>
+      <div><span>Hardest fighters</span><b>${format(best.kills || 0)}</b><small></small></div>`;
+    $('result-stats').lastElementChild.querySelector('small').textContent = best.name;
+    drawResultChart();
     $('result-card').hidden = false;
     selected.clear(); updateUI();
   }
@@ -194,13 +304,13 @@
   function updateUI() {
     const formations = currentFormations();
     const stats = replayMode ? snapshots[Math.floor(replayCursor)] : engine.getStats();
-    const friendly = formations.filter(f => f.team === 0).reduce((s,f) => s + f.count, 0);
-    const enemy = formations.filter(f => f.team === 1).reduce((s,f) => s + f.count, 0);
+    const friendly = formations.filter(f => f.team === 0).reduce((s, f) => s + f.count, 0);
+    const enemy = formations.filter(f => f.team === 1).reduce((s, f) => s + f.count, 0);
     $('friendly-count').textContent = format(friendly); $('enemy-count').textContent = format(enemy);
     $('friendly-count').title = 'Surviving soldiers, including formations in retreat';
     $('enemy-count').title = 'Surviving soldiers, including formations in retreat';
     $('balance-fill').style.width = `${100 * friendly / Math.max(1, friendly + enemy)}%`;
-    $('battle-clock').textContent = clock(replayMode?replayTime:stats.time);
+    $('battle-clock').textContent = clock(replayMode ? replayTime : stats.time);
     $('phase-label').textContent = replayMode ? 'Battle replay' : engine.winner ? 'Battle complete' : running ? 'In battle' : started ? 'Tactical pause' : 'Deployment';
     $('phase-dot').classList.toggle('running', running || replayPlaying);
     $('play-label').textContent = replayMode ? (replayPlaying ? 'Pause replay' : 'Play replay') : running ? 'Pause battle' : engine.winner ? 'Battle complete' : started ? 'Resume battle' : 'Begin battle';
@@ -208,21 +318,29 @@
     $('play-button').disabled = !!engine.winner && !replayMode;
     $('replay-button').disabled = snapshots.length < 2 || replayMode;
     const selectedFormations = formations.filter(f => selected.has(f.id) && isViable(f));
-    $('selection-info').textContent = replayMode ? 'Watching your recorded battle' : selectedFormations.length ? `${selectedFormations.length===1?selectedFormations[0].name:selectedFormations.length+' selected'} · ${format(selectedFormations.reduce((s,f) => s + f.count, 0))} soldiers` : 'Select a formation to give an order';
+    $('selection-info').textContent = replayMode ? 'Watching your recorded battle' : selectedFormations.length ? `${selectedFormations.length === 1 ? selectedFormations[0].name : selectedFormations.length + ' selected'} · ${format(selectedFormations.reduce((s, f) => s + f.count, 0))} soldiers` : 'Select a formation to give an order';
     updateCondition(selectedFormations);
     for (const f of formations.filter(f => f.team === 0)) {
-      const card = cardNodes.get(f.id);
-      card.classList.toggle('selected', selected.has(f.id) && !replayMode);
+      const card = cardNodes.get(f.id), chosen = selected.has(f.id) && !replayMode, fighting = isViable(f);
+      card.classList.toggle('selected', chosen);
       card.classList.toggle('routing', f.status === 'routing'); card.classList.toggle('defeated', f.status === 'defeated');
-      card.setAttribute('aria-pressed', String(selected.has(f.id) && !replayMode));
+      card.classList.toggle('engaged', fighting && !!f.engaged); card.classList.toggle('flanked', fighting && !!f.flanked);
+      card.classList.toggle('shaken', f.morale < 55 && f.morale >= 32); card.classList.toggle('wavering', f.morale < 32);
+      card.setAttribute('aria-pressed', String(chosen));
       card.setAttribute('aria-label', `${f.name}, ${format(f.count)} soldiers, ${f.status}, morale ${Math.round(f.morale)} percent`);
-      card.title = `${f.name} · ${unitRole(f)}\nMorale ${Math.round(f.morale)}% · Cohesion ${Math.round(f.cohesion??100)}% · Fatigue ${Math.round(f.fatigue||0)}%\n${f.status} · ${f.terrain||'Open ground'}\nShift-click to add to selection`;
+      card.title = `${f.name} · ${f.label || unitRole(f)}\nMorale ${Math.round(f.morale)}% · Cohesion ${Math.round(f.cohesion ?? 100)}% · Fatigue ${Math.round(f.fatigue || 0)}%\n${f.status} · ${f.terrain || 'Open ground'}\nShift-click to add to selection`;
       card.querySelector('.unit-count').textContent = format(f.count);
-      card.querySelector('.unit-status').textContent = f.status === 'holding' ? unitRole(f) : f.status;
+      card.querySelector('.unit-status').textContent = f.status === 'defeated' ? (f.fled ? 'Fled' : 'Destroyed')
+        : fighting && f.flanked ? (f.flanked > 1 ? 'Attacked in rear' : 'Flanked') : fighting && f.engaged ? 'Fighting' : f.status === 'holding' ? (f.label || unitRole(f)) : f.status;
+      card.querySelector('.strength-track span').style.width = `${Math.max(0, Math.min(100, 100 * f.count / Math.max(1, f.initial)))}%`;
       card.querySelector('.morale-track span').style.width = `${Math.max(0, Math.min(100, f.morale))}%`;
       card.disabled = replayMode || !!engine.winner;
+      const group = [...groups].find(([, ids]) => ids.includes(f.id));
+      let tag = card.querySelector('.group-tag');
+      if (group && !tag) { tag = document.createElement('span'); tag.className = 'group-tag'; card.append(tag); }
+      if (tag) { if (group) tag.textContent = group[0]; else tag.remove(); }
     }
-    for (const id of ['move-order','hold-order','charge-order','formation-select','select-all']) $(id).disabled = replayMode || !!engine.winner;
+    for (const id of ['move-order', 'hold-order', 'charge-order', 'formation-select', 'select-all']) $(id).disabled = replayMode || !!engine.winner;
     if (selectedFormations.length === 1) $('formation-select').value = selectedFormations[0].stance;
     if (replayMode) {
       $('replay-scrub').value = Math.floor(replayCursor);
@@ -233,167 +351,307 @@
   }
 
   function updateCondition(formations) {
-    $('condition-panel').hidden=!formations.length||replayMode;
-    if(!formations.length||replayMode)return;
-    const weight=formations.reduce((n,f)=>n+f.count,0)||1;
-    const average=(key,def)=>formations.reduce((n,f)=>n+(f[key]??def)*f.count,0)/weight;
-    for(const [name,def] of [['morale',100],['cohesion',100],['fatigue',0]]){
-      const value=Math.max(0,Math.min(100,average(name,def)));
-      $('condition-'+name).textContent=Math.round(value)+'%';
-      $('condition-'+name+'-bar').style.width=value+'%';
+    const show = formations.length && !replayMode;
+    $('condition-panel').hidden = !show; $('condition-empty').hidden = !!show;
+    if (!show) return;
+    const weight = formations.reduce((n, f) => n + f.count, 0) || 1;
+    const average = (key, def) => formations.reduce((n, f) => n + (f[key] ?? def) * f.count, 0) / weight;
+    $('condition-name').textContent = formations.length === 1 ? formations[0].name : `${formations.length} formations`;
+    $('condition-label').textContent = formations.length === 1 ? `${formations[0].label || unitRole(formations[0])}${formations[0].general ? ' · General' : ''}` : `${format(weight)} soldiers`;
+    for (const [name, def] of [['morale', 100], ['cohesion', 100], ['fatigue', 0]]) {
+      const value = Math.max(0, Math.min(100, average(name, def)));
+      $('condition-' + name).textContent = Math.round(value) + '%';
+      $('condition-' + name + '-bar').style.width = value + '%';
     }
-    const ranged=formations.filter(f=>f.maxAmmo>0);
-    $('condition-ammo').textContent=ranged.length?`${Math.min(...ranged.map(f=>f.ammo))} volleys${ranged.length>1?' minimum':' left'}`:'Melee weapons';
-    const reload=ranged.length?Math.max(...ranged.map(f=>(f.reload||0)*(1+(f.fatigue||0)*.006))):0;
-    $('condition-reload').textContent=ranged.length?(reload>.1?`Reloading · ${reload.toFixed(1)}s`:ranged.every(f=>f.ammo<=0)?'Out of ammunition':'Ready to fire'):formations.length===1?unitRole(formations[0]):'Mixed formations';
-    const terrains=new Set(formations.map(f=>f.terrain||'Open ground'));
-    $('condition-terrain').textContent=terrains.size===1?[...terrains][0]:'Mixed terrain';
-    const cover=Math.round(average('cover',0)*100),elevation=Math.round(average('elevation',0));
-    $('condition-cover').textContent=`${cover?cover+'% cover':'No cover'} · ${elevation} m elevation`;
-    const fatigue=average('fatigue',0),cohesion=average('cohesion',100);
-    $('condition-advice').textContent=fatigue>60?'Tired troops lose speed and fighting strength. Hold away from combat to recover.':cohesion<55?'Ranks are disordered. Give this formation time to regroup.':ranged.length&&ranged.every(f=>f.ammo<=0)?'Ammunition is spent. Protect this formation or use it in close combat.':formations.some(f=>f.terrainType==='forest')?'Woodland provides cover, but slows movement and disrupts cavalry.':formations.some(f=>f.type==='artillery')?'Guns need a clear firing lane. Protect their crews from cavalry.':formations.some(f=>f.type==='cavalry')?'Build speed before contact. Rear attacks work best against tired, disordered troops.':'Keep your formations rested and protect their flanks. Rest restores cohesion.';
+    const ranged = formations.filter(f => f.maxAmmo > 0);
+    $('condition-ammo').textContent = ranged.length ? `${Math.min(...ranged.map(f => f.ammo))} volleys${ranged.length > 1 ? ' minimum' : ' left'}` : 'Melee weapons';
+    const reload = ranged.length ? Math.max(...ranged.map(f => (f.reload || 0) * (1 + (f.fatigue || 0) * .006))) : 0;
+    $('condition-reload').textContent = ranged.length ? (reload > .1 ? `Reloading · ${reload.toFixed(1)}s` : ranged.every(f => f.ammo <= 0) ? 'Out of ammunition' : 'Ready to fire') : formations.length === 1 ? unitRole(formations[0]) : 'Mixed formations';
+    const terrains = new Set(formations.map(f => f.terrain || 'Open ground'));
+    $('condition-terrain').textContent = terrains.size === 1 ? [...terrains][0] : 'Mixed terrain';
+    const cover = Math.round(average('cover', 0) * 100), elevation = Math.round(average('elevation', 0));
+    $('condition-cover').textContent = `${cover ? cover + '% cover' : 'No cover'} · ${elevation} m elevation`;
+    const fatigue = average('fatigue', 0), cohesion = average('cohesion', 100);
+    $('condition-advice').textContent = formations.some(f => f.flanked > 1) ? 'Attacked from behind. Break contact or bring help before the ranks give way.'
+      : formations.some(f => f.flanked) ? 'Taken in the flank. Support this formation or turn it to face the threat.'
+      : fatigue > 60 ? 'Tired troops lose speed and fighting strength. Hold away from combat to recover.'
+      : cohesion < 55 ? 'Ranks are disordered. Give this formation time to regroup.'
+      : ranged.length && ranged.every(f => f.ammo <= 0) ? 'Ammunition is spent. Protect this formation or use it in close combat.'
+      : formations.some(f => f.stance === 'shieldwall') ? 'Shields locked: strong to the front and against arrows, but slow. The flanks stay exposed.'
+      : formations.some(f => f.terrainType === 'forest') ? 'Woodland provides cover, but slows movement and disrupts cavalry.'
+      : formations.some(f => f.type === 'artillery') ? 'Guns need a clear firing lane. Protect their crews from cavalry.'
+      : formations.some(f => f.type === 'cavalry') ? 'Build speed before contact and strike a flank or rear. Steady spearmen will stop a frontal charge.'
+      : formations.some(f => f.general) ? 'Your general steadies troops nearby. If this formation breaks, the whole army feels it.'
+      : 'Fight to the front. Keep your flanks covered and rest tired troops.';
   }
 
+  // Friendly formations must be fit to take orders; broken enemies can still be pursued.
   function hitFormation(x, y) {
     let best = null, bestDistance = Infinity;
-    const screen = renderer.worldToScreen(x,y);
-    for (const f of engine.formations) {
-      if (!isViable(f)) continue;
-      const p = renderer.worldToScreen(f.x,f.y), a = f.angle + Math.PI/2;
-      const halfH = (Math.abs(Math.sin(a))*f.width + Math.abs(Math.cos(a))*f.depth)*renderer.scale/2;
-      const flagY = p.y - Math.max(14,halfH+7);
-      const d = Math.hypot(screen.x-p.x,screen.y-flagY);
-      if (Math.abs(screen.x-p.x)<=18 && Math.abs(screen.y-flagY)<=15 && d<bestDistance) {best=f;bestDistance=d;}
+    const screen = renderer.worldToScreen(x, y);
+    const candidates = engine.formations.filter(f => f.team === 0 ? isViable(f) : isPresent(f));
+    for (const f of candidates) {
+      const p = renderer.worldToScreen(f.x, f.y), a = f.angle + Math.PI / 2;
+      const halfH = (Math.abs(Math.sin(a)) * f.width + Math.abs(Math.cos(a)) * f.depth) * renderer.scale / 2;
+      const flagY = p.y - Math.max(14, halfH + 7);
+      const d = Math.hypot(screen.x - p.x, screen.y - flagY);
+      if (Math.abs(screen.x - p.x) <= 18 && Math.abs(screen.y - flagY) <= 15 && d < bestDistance) { best = f; bestDistance = d; }
     }
     if (best) return best;
-    for (const f of engine.formations) {
-      if (!isViable(f)) continue;
+    for (const f of candidates) {
       const dx = x - f.x, dy = y - f.y;
       const cos = Math.cos(f.angle), sin = Math.sin(f.angle);
       const localX = cos * dx + sin * dy;
       const localY = -sin * dx + cos * dy;
       // Formation fronts are perpendicular to the direction of travel.
-      const d = Math.hypot(dx,dy);
-      if (Math.abs(localX) < f.depth / 2 + 24 && Math.abs(localY) < f.width / 2 + 24 && d < bestDistance) { best = f; bestDistance = d; }
+      const d = Math.hypot(dx, dy), slack = Math.min(24, 10 / renderer.scale + 4);
+      if (Math.abs(localX) < f.depth / 2 + slack && Math.abs(localY) < f.width / 2 + slack && d < bestDistance) { best = f; bestDistance = d; }
     }
     return best;
   }
 
+  // Where each selected formation would stand if sent to a point facing a given way.
+  function previewFacing(world, angle) {
+    const units = engine.formations.filter(f => selected.has(f.id) && isViable(f));
+    if (!units.length) return null;
+    const cx = units.reduce((n, f) => n + f.x, 0) / units.length, cy = units.reduce((n, f) => n + f.y, 0) / units.length;
+    const scale = Math.min(1, 450 / Math.max(1, ...units.map(f => Math.abs(f.x - cx))), 180 / Math.max(1, ...units.map(f => Math.abs(f.y - cy))));
+    const mean = Math.atan2(units.reduce((n, f) => n + Math.sin(f.angle), 0), units.reduce((n, f) => n + Math.cos(f.angle), 0));
+    const turn = units.length > 1 ? wrap(angle - mean) : 0, cos = Math.cos(turn), sin = Math.sin(turn);
+    return {angle, items: units.map(f => {
+      const ox = (f.x - cx) * scale, oy = (f.y - cy) * scale;
+      return {x: world.x + ox * cos - oy * sin, y: world.y + ox * sin + oy * cos, width: f.width, depth: f.depth};
+    })};
+  }
+
+  function showHover(event) {
+    const tip = $('hover-tip');
+    if (replayMode || event.target.closest('.hud,button')) { hoverId = null; tip.hidden = true; map.classList.remove('hovering'); return; }
+    const world = renderer.screenToWorld(event.clientX, event.clientY), hit = hitFormation(world.x, world.y);
+    hoverId = hit ? hit.id : null;
+    map.classList.toggle('hovering', !!hit);
+    tip.hidden = !hit;
+    if (!hit) return;
+    const state = hit.status === 'routing' ? 'Routing' : hit.flanked ? (hit.flanked > 1 ? 'Attacked in rear' : 'Flanked') : hit.engaged ? 'Fighting' : hit.status[0].toUpperCase() + hit.status.slice(1);
+    tip.replaceChildren();
+    const name = document.createElement('b'), kind = document.createElement('span'), mood = document.createElement('span'), bar = document.createElement('span');
+    name.textContent = `${hit.general ? '★ ' : ''}${hit.name}`;
+    kind.textContent = `${hit.label || unitRole(hit)} · ${format(hit.count)} men`;
+    mood.textContent = `${state} · ${moraleWord(hit)}${hit.team === 0 ? ` (${Math.round(hit.morale)}%)` : ''}`;
+    bar.className = 'tip-bar'; bar.innerHTML = '<i></i>';
+    bar.firstChild.style.width = `${Math.max(0, Math.min(100, hit.morale))}%`;
+    bar.firstChild.style.background = hit.morale >= 55 ? 'var(--good)' : hit.morale >= 32 ? 'var(--warn)' : 'var(--bad)';
+    tip.append(name, kind, mood, bar);
+    const box = map.getBoundingClientRect();
+    tip.style.left = `${Math.min(box.width - 260, Math.max(8, event.clientX - box.left + 16))}px`;
+    tip.style.top = `${Math.min(box.height - 90, Math.max(8, event.clientY - box.top + 18))}px`;
+  }
+
+  const touches = new Map(); let pinch = null;
   map.addEventListener('pointerdown', event => {
-    if (event.target.closest('button,input,.army-score,.result-card')) return;
-    map.focus({preventScroll:true});
-    const rect = map.getBoundingClientRect();
-    pointer = {id:event.pointerId,x:event.clientX,y:event.clientY,lastX:event.clientX,lastY:event.clientY,startX:event.clientX-rect.left,startY:event.clientY-rect.top,button:event.button,shift:event.shiftKey,touch:event.pointerType==='touch',moved:false};
+    if (event.target.closest('.hud,button,input,select,a')) return;
+    map.focus({preventScroll: true});
+    const rect = map.getBoundingClientRect(), touch = event.pointerType === 'touch';
+    if (touch) {
+      touches.set(event.pointerId, {x: event.clientX, y: event.clientY});
+      if (touches.size === 2) {
+        // A second finger turns the gesture into pinch zoom.
+        const [a, b] = [...touches.values()];
+        pinch = {d: Math.hypot(a.x - b.x, a.y - b.y), x: (a.x + b.x) / 2, y: (a.y + b.y) / 2};
+        pointer = null; selectionRect = null; facingPreview = null;
+        map.setPointerCapture(event.pointerId); event.preventDefault();
+        return;
+      }
+    }
+    const ordering = !replayMode && !engine.winner && selected.size > 0;
+    const mode = event.button === 1 || event.altKey || replayMode ? 'pan' : event.button === 2 ? (ordering ? 'face' : 'pan') : 'select';
+    pointer = {id: event.pointerId, x: event.clientX, y: event.clientY, lastX: event.clientX, lastY: event.clientY,
+      startX: event.clientX - rect.left, startY: event.clientY - rect.top, button: event.button, shift: event.shiftKey, touch, mode, moved: false,
+      world: renderer.screenToWorld(event.clientX, event.clientY)};
+    $('hover-tip').hidden = true;
     map.setPointerCapture(event.pointerId);
     event.preventDefault();
   });
   map.addEventListener('pointermove', event => {
-    if (!pointer || pointer.id !== event.pointerId) return;
-    const dx = event.clientX-pointer.x, dy = event.clientY-pointer.y;
-    if (Math.hypot(dx,dy)>5) pointer.moved = true;
-    if (pointer.moved) {
-      if (pointer.button > 0 || pointer.touch || replayMode) renderer.pan(event.clientX-pointer.lastX,event.clientY-pointer.lastY);
-      else selectionRect = {x:pointer.startX,y:pointer.startY,w:dx,h:dy};
+    if (touches.has(event.pointerId)) touches.set(event.pointerId, {x: event.clientX, y: event.clientY});
+    if (pinch) {
+      if (touches.size < 2) return;
+      const [a, b] = [...touches.values()], d = Math.hypot(a.x - b.x, a.y - b.y), x = (a.x + b.x) / 2, y = (a.y + b.y) / 2;
+      renderer.pan(x - pinch.x, y - pinch.y);
+      if (pinch.d > 8 && d > 8) renderer.zoomAt(x, y, d / pinch.d);
+      pinch = {d, x, y};
+      return;
     }
-    pointer.lastX=event.clientX; pointer.lastY=event.clientY;
+    if (!pointer) { if (event.pointerType !== 'touch') showHover(event); return; }
+    if (pointer.id !== event.pointerId) return;
+    const dx = event.clientX - pointer.x, dy = event.clientY - pointer.y;
+    if (Math.hypot(dx, dy) > 5) pointer.moved = true;
+    if (pointer.moved) {
+      if (pointer.mode === 'pan' || (pointer.touch && pointer.mode === 'select')) { renderer.pan(event.clientX - pointer.lastX, event.clientY - pointer.lastY); map.classList.add('panning'); }
+      else if (pointer.mode === 'face') {
+        const to = renderer.screenToWorld(event.clientX, event.clientY);
+        facingPreview = Math.hypot(dx, dy) > 14 ? previewFacing(pointer.world, Math.atan2(to.y - pointer.world.y, to.x - pointer.world.x)) : null;
+      } else selectionRect = {x: pointer.startX, y: pointer.startY, w: dx, h: dy};
+    }
+    pointer.lastX = event.clientX; pointer.lastY = event.clientY;
   });
   map.addEventListener('pointerup', event => {
+    touches.delete(event.pointerId);
+    if (pinch) { if (!touches.size) pinch = null; return; }
     if (!pointer || pointer.id !== event.pointerId) return;
-    const p=pointer; pointer=null;
+    const p = pointer; pointer = null;
+    map.classList.remove('panning');
     if (!replayMode && !engine.winner) {
-      if (selectionRect) {
-        const box=selectionRect, x1=Math.min(box.x,box.x+box.w),x2=Math.max(box.x,box.x+box.w),y1=Math.min(box.y,box.y+box.h),y2=Math.max(box.y,box.y+box.h);
-        selectIds(engine.formations.filter(f=>{const s=renderer.worldToScreen(f.x,f.y);return f.team===0&&isViable(f)&&s.x>=x1&&s.x<=x2&&s.y>=y1&&s.y<=y2;}).map(f=>f.id),p.shift);
-      } else if (!p.moved && p.button === 0) {
-        const world=renderer.screenToWorld(event.clientX,event.clientY),hit=hitFormation(world.x,world.y);
-        if (hit && hit.team===0) selectIds([hit.id],p.shift);
-        else if (requireSelection()) {
-          if(!hit && engine.terrain && engine.terrain.sample(world.x,world.y).blocked){toast('Deep water blocks movement. Choose a bank or marked ford.');selectionRect=null;return;}
-          engine.order([...selected],world.x,world.y,hit && hit.team===1 ? hit.id : null);
-          toast(hit ? `Attack ${hit.name}.` : `Move ordered${running ? '.' : ' · starts when the battle runs.'}`);
-          updateUI();
-        }
+      if (p.mode === 'face') {
+        if (facingPreview) issueOrder(p.world, null, {queue: p.shift, facing: facingPreview.angle});
+        else if (!p.moved) issueOrder(p.world, hitFormation(p.world.x, p.world.y), {queue: p.shift});
+      } else if (selectionRect) {
+        const box = selectionRect, x1 = Math.min(box.x, box.x + box.w), x2 = Math.max(box.x, box.x + box.w), y1 = Math.min(box.y, box.y + box.h), y2 = Math.max(box.y, box.y + box.h);
+        selectIds(engine.formations.filter(f => { const s = renderer.worldToScreen(f.x, f.y); return f.team === 0 && isViable(f) && s.x >= x1 && s.x <= x2 && s.y >= y1 && s.y <= y2; }).map(f => f.id), p.shift);
+      } else if (!p.moved && p.mode === 'select') {
+        const world = renderer.screenToWorld(event.clientX, event.clientY), hit = hitFormation(world.x, world.y);
+        if (hit && hit.team === 0) {
+          const again = lastClick.id === hit.id && event.timeStamp - lastClick.time < 380;
+          lastClick = {id: hit.id, time: event.timeStamp};
+          // A second quick click takes every formation of the same arm.
+          if (again) selectIds(engine.formations.filter(f => f.team === 0 && isViable(f) && f.type === hit.type).map(f => f.id));
+          else selectIds([hit.id], p.shift);
+        } else issueOrder(world, hit, {queue: p.shift});
       }
     }
-    selectionRect=null;
+    selectionRect = null; facingPreview = null;
     if (map.hasPointerCapture(event.pointerId)) map.releasePointerCapture(event.pointerId);
   });
-  map.addEventListener('pointercancel', () => {pointer=null;selectionRect=null;});
+  map.addEventListener('pointercancel', event => { touches.delete(event.pointerId); if (!touches.size) pinch = null; pointer = null; selectionRect = null; facingPreview = null; map.classList.remove('panning'); });
+  map.addEventListener('pointerleave', () => { if (!pointer) { hoverId = null; $('hover-tip').hidden = true; } });
   map.addEventListener('contextmenu', event => event.preventDefault());
-  map.addEventListener('wheel', event => {event.preventDefault();renderer.zoomAt(event.clientX,event.clientY,Math.exp(-event.deltaY*.001));},{passive:false});
+  map.addEventListener('wheel', event => {
+    event.preventDefault();
+    zoomPending *= Math.exp(-event.deltaY * .0015); zoomX = event.clientX; zoomY = event.clientY;
+  }, {passive: false});
 
-  function centerZoom(factor) {const r=map.getBoundingClientRect();renderer.zoomAt(r.left+r.width/2,r.top+r.height/2,factor);}
-  function openDialog(id) {
-    running=false; replayPlaying=false; accumulator=0; updateUI(); $(id).showModal();
+  function miniPan(event) {
+    const box = mini.getBoundingClientRect();
+    renderer.view.cx = Math.max(0, Math.min(1800, (event.clientX - box.left) / box.width * 1800));
+    renderer.view.cy = Math.max(0, Math.min(1200, (event.clientY - box.top) / box.height * 1200));
   }
-  $('zoom-in').onclick=()=>centerZoom(1.25); $('zoom-out').onclick=()=>centerZoom(.8); $('reset-view').onclick=()=>renderer.resetView();
-  $('play-button').onclick=toggleRunning; $('restart').onclick=()=>{loadBattle(scenario.id);toast('Battlefield reset. Your next move is unwritten.');};
-  $('army-size').onchange=()=>{loadBattle(scenario.id);toast(`${format(+$('army-size').value)} soldiers ready. Battle reset.`);};
-  $('select-all').onclick=all; $('move-order').onclick=()=>command('move'); $('hold-order').onclick=()=>command('hold'); $('charge-order').onclick=()=>command('charge');
-  $('inspect-selection').onclick=()=>{
-    const f=engine.formations.filter(f=>selected.has(f.id)&&isViable(f));if(!f.length)return;
-    renderer.view.cx=f.reduce((n,v)=>n+v.x,0)/f.length;renderer.view.cy=f.reduce((n,v)=>n+v.y,0)/f.length;
-    renderer.view.zoom=f.length>1?3:(f[0].initial>1500?12:10);
+  mini.addEventListener('pointerdown', event => { mini.setPointerCapture(event.pointerId); miniPan(event); });
+  mini.addEventListener('pointermove', event => { if (mini.hasPointerCapture(event.pointerId)) miniPan(event); });
+
+  function centerZoom(factor) { const r = map.getBoundingClientRect(); renderer.zoomAt(r.left + r.width / 2, r.top + r.height / 2, factor); }
+  function resetView() { zoomPending = 1; panX = panY = 0; renderer.resetView(); }
+  function openDialog(id) {
+    running = false; replayPlaying = false; accumulator = 0; updateUI(); $(id).showModal();
+  }
+  $('zoom-in').onclick = () => centerZoom(1.25); $('zoom-out').onclick = () => centerZoom(.8); $('reset-view').onclick = resetView;
+  $('play-button').onclick = toggleRunning; $('restart').onclick = () => { loadBattle(scenario.id); toast('Battlefield reset. Your next move is unwritten.'); };
+  $('army-size').onchange = () => { loadBattle(scenario.id); toast(`${format(+$('army-size').value)} soldiers ready. Battle reset.`); };
+  $('difficulty').onchange = () => { loadBattle(scenario.id); toast(`${$('difficulty').selectedOptions[0].textContent} opponent. Battle reset.`); };
+  $('select-all').onclick = all; $('move-order').onclick = () => command('move'); $('hold-order').onclick = () => command('hold'); $('charge-order').onclick = () => command('charge');
+  $('inspect-selection').onclick = () => {
+    const f = engine.formations.filter(f => selected.has(f.id) && isViable(f)); if (!f.length) return;
+    zoomPending = 1; panX = panY = 0;
+    renderer.view.cx = f.reduce((n, v) => n + v.x, 0) / f.length; renderer.view.cy = f.reduce((n, v) => n + v.y, 0) / f.length;
+    renderer.view.zoom = f.length > 1 ? 3 : (f[0].initial > 1500 ? 12 : 10);
     toast('Close view. Scroll out or use Fit battlefield to return.');
   };
-  $('formation-select').onchange=event=>{
-    if(!requireSelection())return;
-    const stance=event.target.value, ids=[...selected].filter(id=>stance!=='square'||engine.formations.find(f=>f.id===id)?.weapon==='musket');
-    if(!ids.length){toast('Square is available to musket infantry.');event.target.value='line';return;}
-    engine.setFormation(ids,stance);toast(`${stance[0].toUpperCase()+stance.slice(1)} formation ordered${stance==='square'?' for musket infantry':''}.`);updateUI();
+  $('formation-select').onchange = event => {
+    if (!requireSelection()) return;
+    const stance = event.target.value, ids = [...selected].filter(id => canTake(engine.formations.find(f => f.id === id), stance));
+    if (!ids.length) { toast(stance === 'square' ? 'Square is available to musket infantry.' : 'Only sword and spear infantry can lock shields.'); event.target.value = 'line'; return; }
+    engine.setFormation(ids, stance);
+    toast(`${stance === 'shieldwall' ? 'Shield wall' : stance[0].toUpperCase() + stance.slice(1) + ' formation'} ordered${ids.length < selected.size ? ' where possible' : ''}.`); updateUI();
   };
-  document.querySelectorAll('[data-speed]').forEach(button=>button.onclick=()=>{speed=+button.dataset.speed;document.querySelectorAll('[data-speed]').forEach(b=>{b.classList.toggle('active',b===button);b.setAttribute('aria-pressed',String(b===button));});});
-  $('replay-button').onclick=openReplay; $('result-replay').onclick=openReplay; $('exit-replay').onclick=exitReplay;
-  $('result-reset').onclick=()=>loadBattle(scenario.id);
-  $('replay-play').onclick=()=>{if(replayCursor>=snapshots.length-1)setReplayTime(0);replayPlaying=!replayPlaying;updateUI();};
-  $('replay-scrub').oninput=event=>{setReplayTime(snapshots[+event.target.value].time);replayPlaying=false;updateUI();};
-  $('dismiss-hint').onclick=()=>$('map-hint').hidden=true;
-  $('open-sidebar').onclick=()=>$('open-sidebar').closest('main').querySelector('.sidebar').classList.add('open');
-  $('close-sidebar').onclick=()=>document.querySelector('.sidebar').classList.remove('open');
-  $('battle-tab').onclick=()=>map.focus(); document.querySelector('.brand').onclick=event=>{event.preventDefault();map.focus();};
-  ['guide-top','help-button'].forEach(id=>$(id).onclick=()=>openDialog('guide-dialog'));
-  document.querySelectorAll('.dialog-close').forEach(button=>button.onclick=()=>button.closest('dialog').close());
-  document.querySelectorAll('dialog').forEach(dialog=>dialog.addEventListener('click',event=>{if(event.target===dialog){const r=dialog.getBoundingClientRect();if(event.clientX<r.left||event.clientX>r.right||event.clientY<r.top||event.clientY>r.bottom)dialog.close();}}));
-  $('scenario-picker').onclick=()=>{
+  document.querySelectorAll('[data-speed]').forEach(button => button.onclick = () => { speed = +button.dataset.speed; document.querySelectorAll('[data-speed]').forEach(b => { b.classList.toggle('active', b === button); b.setAttribute('aria-pressed', String(b === button)); }); });
+  $('replay-button').onclick = openReplay; $('result-replay').onclick = openReplay; $('exit-replay').onclick = exitReplay;
+  $('result-reset').onclick = () => loadBattle(scenario.id);
+  $('result-next').onclick = () => { const next = BATTLES[(BATTLES.indexOf(scenario) + 1) % BATTLES.length]; loadBattle(next.id); toast(`${next.name}. You command ${next.friendly}.`); };
+  $('replay-play').onclick = () => { if (replayCursor >= snapshots.length - 1) setReplayTime(0); replayPlaying = !replayPlaying; updateUI(); };
+  $('replay-scrub').oninput = event => { setReplayTime(snapshots[+event.target.value].time); replayPlaying = false; updateUI(); };
+  $('dismiss-hint').onclick = () => $('map-hint').hidden = true;
+  $('briefing-toggle').onclick = () => setBriefing($('briefing-card').classList.contains('collapsed'));
+  $('open-sidebar').onclick = () => $('settings').classList.add('open');
+  $('close-sidebar').onclick = () => $('settings').classList.remove('open');
+  document.querySelector('.brand').onclick = event => { event.preventDefault(); map.focus(); };
+  ['guide-top', 'help-button'].forEach(id => $(id).onclick = () => openDialog('guide-dialog'));
+  document.querySelectorAll('.dialog-close').forEach(button => button.onclick = () => button.closest('dialog').close());
+  document.querySelectorAll('dialog').forEach(dialog => dialog.addEventListener('click', event => { if (event.target === dialog) { const r = dialog.getBoundingClientRect(); if (event.clientX < r.left || event.clientX > r.right || event.clientY < r.top || event.clientY > r.bottom) dialog.close(); } }));
+  $('scenario-picker').onclick = () => {
     $('scenario-list').replaceChildren();
-    BATTLES.forEach(s=>{
-      const b=document.createElement('button');b.className='scenario-option'+(s.id===scenario.id?' active':'');
-      b.innerHTML=`<span class="scenario-art"><span>${s.motif}</span></span><span class="scenario-copy"><small>${s.era}</small><h3>${s.name}</h3><p>${s.summary}</p><span>${s.id===scenario.id?'Current battlefield':'Take command'} ↗</span></span>`;
-      b.onclick=()=>{loadBattle(s.id);$('scenario-dialog').close();document.querySelector('.sidebar').classList.remove('open');toast(`${s.name}. You command ${s.friendly}.`);};$('scenario-list').append(b);
-    });openDialog('scenario-dialog');
+    BATTLES.forEach(s => {
+      const b = document.createElement('button'); b.className = 'scenario-option' + (s.id === scenario.id ? ' active' : '');
+      b.innerHTML = `<span class="scenario-art"><span>${s.motif}</span></span><span class="scenario-copy"><small>${s.era}</small><h3>${s.name}</h3><p>${s.summary}</p><span>${s.id === scenario.id ? 'Current battlefield' : 'Take command'} ↗</span></span>`;
+      b.onclick = () => { loadBattle(s.id); $('scenario-dialog').close(); $('settings').classList.remove('open'); toast(`${s.name}. You command ${s.friendly}.`); }; $('scenario-list').append(b);
+    }); openDialog('scenario-dialog');
   };
-  $('history-button').onclick=()=>{
-    $('notes-title').textContent=scenario.name;$('notes-date').textContent=`${scenario.date} · ${scenario.location}`;
-    $('notes-context').textContent=scenario.context;$('notes-tactic').textContent=scenario.tactic;
-    $('notes-source').href=scenario.source;$('notes-source').textContent=`${scenario.sourceName} ↗`;openDialog('history-dialog');
+  $('history-button').onclick = () => {
+    $('notes-title').textContent = scenario.name; $('notes-date').textContent = `${scenario.date} · ${scenario.location}`;
+    $('notes-context').textContent = scenario.context; $('notes-tactic').textContent = scenario.tactic;
+    $('notes-source').href = scenario.source; $('notes-source').textContent = `${scenario.sourceName} ↗`; openDialog('history-dialog');
   };
-  document.addEventListener('keydown',event=>{
-    if (document.querySelector('dialog[open]') || /INPUT|SELECT|TEXTAREA/.test(event.target.tagName) || event.ctrlKey || event.metaKey || event.altKey) return;
-    if (event.code==='Space' && event.target.tagName==='BUTTON') return;
-    const key=event.key.toLowerCase();
-    if(event.code==='Space'){event.preventDefault();toggleRunning();}
-    else if(key==='a'){event.preventDefault();all();}
-    else if(key==='h')command('hold');else if(key==='c')command('charge');
-    else if(key==='escape'){selected.clear();document.querySelector('.sidebar').classList.remove('open');updateUI();}
-    else if(key==='?' || key==='f1'){event.preventDefault();openDialog('guide-dialog');}
-    else if(key.startsWith('arrow')){event.preventDefault();renderer.pan(key==='arrowleft'?50:key==='arrowright'?-50:0,key==='arrowup'?50:key==='arrowdown'?-50:0);}
-    else if(key==='+' || key==='=')centerZoom(1.2);else if(key==='-')centerZoom(1/1.2);
+  // A button clicked with the mouse gives focus back, so Space keeps meaning "pause".
+  document.addEventListener('click', event => {
+    const button = event.target.closest && event.target.closest('button');
+    if (button && event.detail > 0 && !button.closest('dialog')) button.blur();
+  });
+  document.addEventListener('keydown', event => {
+    if (document.querySelector('dialog[open]') || /INPUT|SELECT|TEXTAREA/.test(event.target.tagName)) return;
+    const digit = /^Digit[1-9]$/.test(event.code) ? +event.code.slice(5) : 0;
+    if (digit && (event.ctrlKey || event.metaKey)) {
+      // Ctrl+number saves the selection as a group; the number alone recalls it.
+      event.preventDefault();
+      if (selected.size && !replayMode) { groups.set(digit, [...selected]); toast(`Group ${digit} set.`); updateUI(); }
+      return;
+    }
+    if (event.ctrlKey || event.metaKey || event.altKey) return;
+    if (event.code === 'Space' && event.target.tagName === 'BUTTON') return;
+    const key = event.key.toLowerCase();
+    if (event.code === 'Space') { event.preventDefault(); toggleRunning(); }
+    else if (digit) { const ids = (groups.get(digit) || []).filter(id => isViable(engine.formations[id])); if (ids.length) selectIds(ids, event.shiftKey); }
+    else if (key === 'a') { event.preventDefault(); all(); }
+    else if (key === 'h') command('hold'); else if (key === 'c') command('charge');
+    else if (key === 'escape') { selected.clear(); $('settings').classList.remove('open'); updateUI(); }
+    else if (key === '?' || key === 'f1') { event.preventDefault(); openDialog('guide-dialog'); }
+    else if (key.startsWith('arrow')) {
+      event.preventDefault();
+      panX += key === 'arrowleft' ? 70 : key === 'arrowright' ? -70 : 0; panY += key === 'arrowup' ? 70 : key === 'arrowdown' ? -70 : 0;
+      glide(.3);
+    }
+    else if (key === '+' || key === '=') centerZoom(1.2); else if (key === '-') centerZoom(1 / 1.2);
   });
   // A background tab pauses, keeping commands and recorded time predictable.
-  document.addEventListener('visibilitychange',()=>{if(document.hidden){running=false;replayPlaying=false;accumulator=0;updateUI();}});
+  document.addEventListener('visibilitychange', () => { if (document.hidden) { running = false; replayPlaying = false; accumulator = 0; updateUI(); } });
+
+  // Spend part of the pending keyboard pan and wheel zoom, so the view eases.
+  function glide(share) {
+    if (Math.abs(panX) + Math.abs(panY) > .5) {
+      const dx = panX * share, dy = panY * share;
+      renderer.pan(dx, dy); panX -= dx; panY -= dy;
+    } else panX = panY = 0;
+    if (Math.abs(Math.log(zoomPending)) > .003) {
+      const step = Math.pow(zoomPending, share);
+      renderer.zoomAt(zoomX, zoomY, step); zoomPending /= step;
+    } else zoomPending = 1;
+  }
 
   function frame(now) {
-    const dt=lastFrame?Math.min(.1,(now-lastFrame)/1000):0;lastFrame=now;
-    if(running && !engine.winner){
-      accumulator+=dt*speed;
-      while(accumulator>=1/30){engine.update(1/30);accumulator-=1/30;recordSnapshot();if(engine.winner){finishBattle();break;}}
+    const dt = lastFrame ? Math.min(.1, (now - lastFrame) / 1000) : 0; lastFrame = now;
+    if (running && !engine.winner) {
+      accumulator += dt * speed;
+      while (accumulator >= 1 / 30) { engine.update(1 / 30); accumulator -= 1 / 30; recordSnapshot(); if (engine.winner) { pumpEvents(); finishBattle(); break; } }
+      pumpEvents();
     }
-    if(replayMode && replayPlaying){setReplayTime(replayTime+dt*speed);if(replayCursor>=snapshots.length-1)replayPlaying=false;}
-    const formations=currentFormations();
-    renderer.render(formations,replayMode?new Set():selected,{time:replayMode?replayTime:engine.time,effects:currentEffects(),selectionRect,paused:!running&&!(replayMode&&replayPlaying)});
-    uiElapsed+=dt;fpsElapsed+=dt;frameCount++;
-    if(uiElapsed>.12){updateUI();uiElapsed=0;}
-    if(fpsElapsed>=1){$('fps').textContent=`${Math.round(frameCount/fpsElapsed)} FPS`;$('renderer-label').textContent=renderer.stats.renderer==='WebGL'?'GPU':'CANVAS';frameCount=0;fpsElapsed=0;}
+    if (replayMode && replayPlaying) { setReplayTime(replayTime + dt * speed); if (replayCursor >= snapshots.length - 1) replayPlaying = false; }
+    glide(Math.min(1, dt * 13));
+    const formations = currentFormations();
+    const stats = replayMode ? snapshots[Math.min(Math.floor(replayCursor), snapshots.length - 1)] : engine.getStats();
+    const goal = stats.objective ? {...stats.objective, label: `${stats.objective.name.toUpperCase()} · ${(stats.objective.holder === 0 ? scenario.friendly : scenario.enemy).toUpperCase()} HOLD`} : null;
+    renderer.render(formations, replayMode ? new Set() : selected, {time: replayMode ? replayTime : engine.time, effects: currentEffects(), selectionRect,
+      paused: !running && !(replayMode && replayPlaying), hoverId: replayMode ? null : hoverId, facingPreview, fog: stats.fog || 0, rangeFactor: 1 - (stats.fog || 0) * .45, objective: goal});
+    if (renderer.drawMinimap && frameIndex++ % 3 === 0 && mini.offsetParent !== null) renderer.drawMinimap(mini, formations, replayMode ? null : selected);
+    uiElapsed += dt; fpsElapsed += dt; frameCount++;
+    if (uiElapsed > .12) { updateUI(); uiElapsed = 0; }
+    if (fpsElapsed >= 1) { $('fps').textContent = `${Math.round(frameCount / fpsElapsed)} FPS`; $('renderer-label').textContent = renderer.stats.renderer === 'WebGL' ? 'GPU' : 'CANVAS'; frameCount = 0; fpsElapsed = 0; }
     requestAnimationFrame(frame);
   }
   loadBattle('cannae'); requestAnimationFrame(frame);
