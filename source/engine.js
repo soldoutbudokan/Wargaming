@@ -48,18 +48,18 @@
   const ROSTERS = {
     cannae: [
       [
-        ['Iberian horse', 'cavalry', 'regular', 'heavy', 455, 800, {shock: true}],
-        ['Libyan spears', 'infantry', 'veteran', 'heavy', 600, 805, {weapon: 'spear'}],
-        ['Gallic warriors', 'infantry', 'regular', 'light', 800, 742],
-        ['Iberian swords', 'infantry', 'regular', 'medium', 960, 742],
-        ['African veterans', 'infantry', 'elite', 'heavy', 1160, 805, {weapon: 'spear', size: 1.3}],
-        ['Numidian horse', 'cavalry', 'veteran', 'light', 1345, 800, {weapon: 'javelin'}],
-        ['Hasdrubal’s cavalry', 'cavalry', 'veteran', 'heavy', 315, 800, {shock: true}],
-        ['Balearic slingers', 'archers', 'veteran', 'light', 770, 668],
-        ['Carthaginian reserve', 'infantry', 'veteran', 'medium', 880, 850, {general: true}],
-        ['Libyan reserve', 'infantry', 'veteran', 'heavy', 600, 892, {weapon: 'spear'}],
-        ['Light skirmishers', 'archers', 'regular', 'light', 1000, 668],
-        ['Maharbal’s horse', 'cavalry', 'veteran', 'light', 1485, 800]
+        ['Iberian horse', 'cavalry', 'regular', 'heavy', 455, 800, {shock: true, role: 'wing'}],
+        ['Libyan spears', 'infantry', 'veteran', 'heavy', 600, 805, {weapon: 'spear', role: 'flank'}],
+        ['Gallic warriors', 'infantry', 'regular', 'light', 800, 742, {role: 'centre'}],
+        ['Iberian swords', 'infantry', 'regular', 'medium', 960, 742, {role: 'centre'}],
+        ['African veterans', 'infantry', 'elite', 'heavy', 1160, 805, {weapon: 'spear', size: 1.3, role: 'flank'}],
+        ['Numidian horse', 'cavalry', 'veteran', 'light', 1345, 800, {weapon: 'javelin', role: 'wing'}],
+        ['Hasdrubal’s cavalry', 'cavalry', 'veteran', 'heavy', 315, 800, {shock: true, role: 'wing'}],
+        ['Balearic slingers', 'archers', 'veteran', 'light', 770, 668, {role: 'screen'}],
+        ['Carthaginian reserve', 'infantry', 'veteran', 'medium', 880, 850, {general: true, role: 'support', partner: 2}],
+        ['Libyan reserve', 'infantry', 'veteran', 'heavy', 600, 892, {weapon: 'spear', role: 'support', partner: 1}],
+        ['Light skirmishers', 'archers', 'regular', 'light', 1000, 668, {role: 'screen'}],
+        ['Maharbal’s horse', 'cavalry', 'veteran', 'light', 1485, 800, {role: 'wing'}]
       ],
       [
         ['Roman cavalry', 'cavalry', 'regular', 'medium', 350, 420, {role: 'wing', size: 0.65}],
@@ -78,18 +78,18 @@
     ],
     hastings: [
       [
-        ['Breton knights', 'cavalry', 'regular', 'medium', 430, 968, {shock: true}],
-        ['Breton infantry', 'infantry', 'regular', 'medium', 500, 868],
-        ['Norman men-at-arms', 'infantry', 'veteran', 'heavy', 745, 868],
-        ['Ducal guard', 'infantry', 'elite', 'heavy', 900, 868],
-        ['French infantry', 'infantry', 'regular', 'medium', 1300, 868],
-        ['Norman knights', 'cavalry', 'veteran', 'heavy', 820, 968, {shock: true}],
-        ['Breton horse', 'cavalry', 'regular', 'light', 580, 968],
-        ['Norman bowmen', 'archers', 'veteran', 'light', 900, 782],
-        ['Norman reserve', 'infantry', 'regular', 'medium', 1055, 868],
-        ['French bowmen', 'archers', 'regular', 'light', 540, 782],
-        ['Flemish bowmen', 'archers', 'regular', 'light', 1260, 782],
-        ['William’s knights', 'cavalry', 'elite', 'heavy', 980, 968, {shock: true, general: true}]
+        ['Breton knights', 'cavalry', 'regular', 'medium', 430, 968, {shock: true, role: 'wing'}],
+        ['Breton infantry', 'infantry', 'regular', 'medium', 500, 868, {role: 'line'}],
+        ['Norman men-at-arms', 'infantry', 'veteran', 'heavy', 745, 868, {role: 'line'}],
+        ['Ducal guard', 'infantry', 'elite', 'heavy', 900, 868, {role: 'line'}],
+        ['French infantry', 'infantry', 'regular', 'medium', 1300, 868, {role: 'line'}],
+        ['Norman knights', 'cavalry', 'veteran', 'heavy', 820, 968, {shock: true, role: 'wing'}],
+        ['Breton horse', 'cavalry', 'regular', 'light', 580, 968, {role: 'wing'}],
+        ['Norman bowmen', 'archers', 'veteran', 'light', 900, 782, {role: 'screen'}],
+        ['Norman reserve', 'infantry', 'regular', 'medium', 1055, 868, {role: 'line'}],
+        ['French bowmen', 'archers', 'regular', 'light', 540, 782, {role: 'screen'}],
+        ['Flemish bowmen', 'archers', 'regular', 'light', 1260, 782, {role: 'screen'}],
+        ['William’s knights', 'cavalry', 'elite', 'heavy', 980, 968, {shock: true, general: true, role: 'reserve'}]
       ],
       [
         ['Western fyrd', 'infantry', 'levy', 'light', 456, 462, {role: 'wall', weapon: 'spear', stance: 'shieldwall', impetuous: true}],
@@ -101,25 +101,25 @@
         ['Sussex levy', 'infantry', 'levy', 'light', 604, 458, {role: 'wall', weapon: 'spear', stance: 'shieldwall', impetuous: true}],
         ['English bowmen', 'archers', 'regular', 'light', 745, 368, {role: 'volley'}],
         ['London fyrd', 'infantry', 'regular', 'medium', 1196, 458, {role: 'wall', weapon: 'spear', stance: 'shieldwall', impetuous: true}],
-        ['Wessex reserve', 'infantry', 'regular', 'medium', 600, 368, {role: 'support'}],
+        ['Wessex reserve', 'infantry', 'regular', 'medium', 600, 368, {role: 'support', weapon: 'spear'}],
         ['Saxon skirmishers', 'archers', 'levy', 'light', 1055, 368, {role: 'volley'}],
         ['Northern levy', 'infantry', 'levy', 'light', 1200, 368, {role: 'support', weapon: 'spear'}]
       ]
     ],
     austerlitz: [
       [
-        ['Light cavalry', 'cavalry', 'regular', 'light', 225, 925],
-        ['Saint-Hilaire’s division', 'infantry', 'veteran', 'medium', 860, 885],
-        ['Vandamme’s division', 'infantry', 'veteran', 'medium', 1020, 885],
-        ['Davout’s infantry', 'infantry', 'veteran', 'medium', 1280, 790],
-        ['Lannes’ infantry', 'infantry', 'regular', 'medium', 690, 905],
-        ['French cuirassiers', 'cavalry', 'veteran', 'heavy', 745, 1045, {shock: true}],
-        ['Imperial cavalry', 'cavalry', 'veteran', 'medium', 225, 830],
-        ['French voltigeurs', 'infantry', 'regular', 'light', 1440, 800, {size: 0.8}],
-        ['Imperial Guard', 'infantry', 'elite', 'heavy', 900, 1045, {general: true}],
-        ['Bernadotte’s reserve', 'infantry', 'regular', 'medium', 1060, 1045],
-        ['French artillery', 'artillery', 'veteran', 'light', 775, 812],
-        ['French dragoons', 'cavalry', 'regular', 'medium', 1140, 992]
+        ['Light cavalry', 'cavalry', 'regular', 'light', 225, 925, {role: 'left'}],
+        ['Saint-Hilaire’s division', 'infantry', 'veteran', 'medium', 860, 885, {role: 'strike'}],
+        ['Vandamme’s division', 'infantry', 'veteran', 'medium', 1020, 885, {role: 'strike'}],
+        ['Davout’s infantry', 'infantry', 'veteran', 'medium', 1262, 762, {role: 'right'}],
+        ['Lannes’ infantry', 'infantry', 'veteran', 'medium', 690, 905, {role: 'strike'}],
+        ['French cuirassiers', 'cavalry', 'veteran', 'heavy', 745, 1045, {shock: true, role: 'reserve'}],
+        ['Imperial cavalry', 'cavalry', 'veteran', 'medium', 225, 830, {role: 'left'}],
+        ['French voltigeurs', 'infantry', 'regular', 'light', 1440, 800, {size: 0.8, role: 'right'}],
+        ['Imperial Guard', 'infantry', 'elite', 'heavy', 900, 1045, {general: true, role: 'guard'}],
+        ['Bernadotte’s reserve', 'infantry', 'regular', 'medium', 1060, 1045, {role: 'guard'}],
+        ['French artillery', 'artillery', 'veteran', 'light', 775, 812, {role: 'guns'}],
+        ['French dragoons', 'cavalry', 'regular', 'medium', 1140, 992, {role: 'reserve'}]
       ],
       [
         ['Austrian cavalry', 'cavalry', 'regular', 'medium', 1530, 470, {role: 'column'}],
@@ -138,7 +138,8 @@
     ]
   };
 
-  // Ground worth fighting for. Taking it shakes the side that held it.
+  // Ground worth fighting for. Taking it shakes the side that held it. `holder`
+  // names the army in ROSTERS order, whichever of them the player commands.
   const OBJECTIVES = {
     hastings: {name: 'Senlac ridge', x: 900, y: 440, r: 210, holder: 1},
     austerlitz: {name: 'Pratzen Heights', x: 950, y: 520, r: 200, holder: 1}
@@ -216,6 +217,13 @@
       this._started = false;
       this._startStrength = [0, 0];
       this._guardReleased = false;
+      // Which army in ROSTERS order the player commands. The player is always
+      // team 0 (ids 0-11); choosing the other army swaps the two rosters.
+      this.side = scenario.side === 1 ? 1 : 0;
+      const army = team => team ^ this.side;
+      // An army that deploys in the south faces north and retreats south.
+      this._south = [army(0) === 0, army(1) === 0];
+      this._plan = '';
       this.terrain = typeof global.FieldTerrain === 'function' ? new global.FieldTerrain(this.scenarioId) : {
         sample: () => ({type: 'plain', name: 'Open ground', blocked: false, speed: 1, cover: 0, elevation: 0}),
         findPath: (sx, sy, tx, ty) => [{x: tx, y: ty}],
@@ -231,15 +239,18 @@
       // Morning fog shortens every weapon's reach until it lifts.
       this.fog = this.scenarioId === 'austerlitz' ? {until: 85} : null;
       const objective = OBJECTIVES[this.scenarioId];
-      this.objective = objective ? {...objective, progress: 0} : null;
+      this.objective = objective ? {...objective, holder: objective.holder ^ this.side, progress: 0} : null;
       const size = Number.isFinite(+total) ? clamp(Math.floor(+total), 0, 100000) : 10000;
       const ratio = Number.isFinite(+scenario.ratio) ? clamp(+scenario.ratio, 0, 1) : 0.5;
-      const friendlySize = Math.round(size * ratio);
-      const sizes = [friendlySize, size - friendlySize];
+      const firstSize = Math.round(size * ratio);
+      const armySizes = [firstSize, size - firstSize];
+      const sizes = [armySizes[army(0)], armySizes[army(1)]];
       this.friendlyInitial = sizes[0];
       this.enemyInitial = sizes[1];
       this._refPower = Math.pow(Math.max(1, size / 24), 0.2);
-      const roster = ROSTERS[this.scenarioId] || ROSTERS.cannae;
+      const rosterId = ROSTERS[this.scenarioId] ? this.scenarioId : 'cannae';
+      const roster = [ROSTERS[rosterId][army(0)], ROSTERS[rosterId][army(1)]];
+      this._plan = rosterId + ':' + army(1);
 
       for (let team = 0; team < 2; team++) {
         const weights = roster[team].map(([, type, , , , , options]) => SIZE[type] * ((options && options.size) || 1));
@@ -262,7 +273,7 @@
           const scale = clamp(Math.sqrt(options.size || 1), 0.82, 1.18);
           const baseWidth = (type === 'cavalry' ? 124 : 142) * scale;
           const baseDepth = (type === 'cavalry' ? 66 : 58) * scale;
-          const angle = Number.isFinite(options.angle) ? options.angle : team === 0 ? NORTH : SOUTH;
+          const angle = Number.isFinite(options.angle) ? options.angle : this._south[team] ? NORTH : SOUTH;
           const enemySkill = team === 1 ? DIFFICULTY[this.difficulty].skill : 1;
           const formation = {
             id: team * 12 + index,
@@ -620,7 +631,9 @@
       if (!best) return;
       const near = distance(f, best);
       if (f.stance === 'column' && near < 300) this._setStance(f, 'line');
-      if (Number.isFinite(front) && !f.engaged && near > 185 && f.y - front > 40) { this._aiHold(f); return; }
+      // Whoever has got ahead of the rest of the line waits for it.
+      const lead = (f.y - front) * (this._south[f.team] ? -1 : 1);
+      if (Number.isFinite(front) && !f.engaged && near > 185 && lead > 40) { this._aiHold(f); return; }
       const firing = f.weapon === 'musket' && f.ammo > 0 && f.stance !== 'square';
       if (firing) f._fireTime = near < f.range ? f._fireTime + this._aiInterval : 0;
       const close = !firing || best.morale < 50 || best.cohesion < 45 || f.ammo <= f.maxAmmo * 0.3 ||
@@ -673,8 +686,11 @@
         const d = distance(f, e);
         let s = d + (bias ? bias(e) : 0), side = 0;
         if (e.type === 'cavalry') s -= 150;
-        else if (e.type === 'archers' || e.type === 'artillery') s -= 210;
-        else {
+        else if (e.type === 'archers' || e.type === 'artillery') {
+          // Shooters are easy prey unless formed infantry stands close by them.
+          const covered = foes.some(o => o.type === 'infantry' && Math.hypot(o.x - e.x, o.y - e.y) < 165);
+          s += covered ? 120 : -210;
+        } else {
           const cos = Math.cos(e.angle), sin = Math.sin(e.angle);
           const ahead = (f.x - e.x) * cos + (f.y - e.y) * sin;
           const across = -(f.x - e.x) * sin + (f.y - e.y) * cos;
@@ -707,6 +723,17 @@
             best.y + cos * bestSide * (best.width / 2 + 135) - sin * 45);
           return;
         }
+      }
+      // Fresh, formed infantry that nobody is fighting will see horsemen off.
+      // Stand off its flank until friendly foot pins it, or until it weakens.
+      const formed = best.type === 'infantry' && !best.engaged && best.morale > 50 && best.cohesion > 50;
+      if (formed && d > 120 && this.time < 300 &&
+        this.formations.some(m => m.team === f.team && m.type === 'infantry' && viable(m))) {
+        if (d > 250) {
+          const away = Math.atan2(f.y - best.y, f.x - best.x);
+          this._aiMove(f, best.x + Math.cos(away) * 215, best.y + Math.sin(away) * 215, away + Math.PI);
+        } else this._aiHold(f, Math.atan2(best.y - f.y, best.x - f.x));
+        return;
       }
       this._aiAttack(f, best, d < 320);
     }
@@ -795,9 +822,10 @@
       let front = 0, lines = 0;
       for (const f of mine) if (f._role === 'line' && !f.engaged) { front += f.y; lines++; }
       front = lines > 1 ? front / lines : NaN;
-      const id = this.scenarioId;
+      const plan = this._plan;
+      const pinned = mine.some(f => f.engaged && f.type === 'infantry');
 
-      if (id === 'hastings') {
+      if (plan === 'hastings:1') {
         // A reserve steps into any gap torn in the shield wall.
         for (const fallen of this.formations) {
           if (fallen.team !== 1 || fallen._role !== 'wall' || viable(fallen) || fallen._replaced) continue;
@@ -812,23 +840,66 @@
           reserve._role = 'wall'; reserve._homeX = fallen._homeX; reserve._homeY = fallen._homeY;
         }
       }
-      if (id === 'austerlitz' && !this._guardReleased) {
+      if (plan === 'austerlitz:1' && !this._guardReleased) {
         const heights = this.objective || {x: 950, y: 520};
         const centre = mine.filter(f => f._role === 'centre');
         const pressed = foes.some(e => Math.hypot(e.x - heights.x, e.y - heights.y) < 250);
         const shaken = !centre.length || centre.some(f => f.morale < 58);
         if (pressed || shaken || this.time > 170) this._guardReleased = true;
       }
+      if (plan === 'austerlitz:0' && !this._guardReleased) {
+        // The French reserve goes in once the attack on the heights is hard pressed.
+        const strike = mine.filter(f => f._role === 'strike');
+        if (strike.length < 3 || strike.some(f => f.morale < 55) || this.time > 180) this._guardReleased = true;
+      }
 
       for (const f of mine) {
         if (f.weapon === 'musket' && f.type === 'infantry') this._aiSquare(f, foes);
         if (f._evade > this.time) continue;
         const role = f._role;
-        if (id === 'hastings') {
+        if (plan === 'cannae:0') {
+          // Hannibal: let the legions come on, hold them, and close in from the wings.
+          const patience = this.time > 100;
+          if (f.type === 'cavalry') this._aiHunt(f, foes);
+          else if (role === 'screen') this._aiSkirmish(f, foes, mine);
+          else if (role === 'centre') {
+            if (patience) this._aiAdvance(f, foes, NaN); else this._aiGuard(f, foes, everyone, {wall: true, leash: 230});
+          } else if (role === 'flank') {
+            if (pinned || patience) this._aiAdvance(f, foes, NaN, e => e.engaged ? -90 : 45);
+            else this._aiGuard(f, foes, everyone, {react: 170, leash: 240});
+          } else if (role === 'support') this._aiSupport(f, foes);
+          else this._aiAdvance(f, foes, NaN);
+        } else if (plan === 'hastings:0') {
+          // William: arrows first, then the foot, with the knights working round the ends.
+          if (role === 'screen') this._aiSkirmish(f, foes, mine);
+          else if (role === 'line') {
+            if (this.time < 30) this._aiHold(f, f._homeAngle); else this._aiAdvance(f, foes, front);
+          } else if (role === 'wing') {
+            if (this.time < 60) this._aiHold(f, f._homeAngle); else this._aiHunt(f, foes);
+          } else if (role === 'reserve') {
+            const line = mine.filter(m => m._role === 'line');
+            if (this.time > 150 || line.length < 4 || line.some(m => m.morale < 45)) this._aiHunt(f, foes);
+            else this._aiGuard(f, foes, everyone, {react: 150, leash: 260});
+          } else this._aiHold(f, f._homeAngle);
+        } else if (plan === 'austerlitz:0') {
+          // Napoleon: hold the right, storm the heights as the fog lifts, keep the Guard back.
+          const heights = this.objective || {x: 950, y: 520};
+          const near = e => Math.hypot(e.x - heights.x, e.y - heights.y) * 0.8;
+          const launched = this.time > 58;
+          if (role === 'right') this._aiGuard(f, foes, everyone, {react: 215, leash: 250});
+          else if (role === 'strike') {
+            if (launched) this._aiAdvance(f, foes, NaN, near); else this._aiGuard(f, foes, everyone, {react: 200, leash: 220});
+          } else if (role === 'left') this._aiHunt(f, foes, e => Math.max(0, e.x - 760) * 0.8);
+          else if (role === 'reserve') {
+            if (this.time > 95 || this._guardReleased) this._aiHunt(f, foes, near); else this._aiGuard(f, foes, everyone, {react: 190, leash: 260});
+          } else if (role === 'guard') {
+            if (this._guardReleased) this._aiAdvance(f, foes, NaN, near); else this._aiGuard(f, foes, everyone, {react: 160, leash: 220});
+          } else this._aiHold(f, f._homeAngle);
+        } else if (plan === 'hastings:1') {
           if (role === 'wall') this._aiGuard(f, foes, everyone, {wall: true, leash: 330});
           else if (role === 'support') this._aiGuard(f, foes, everyone, {react: f.general ? 150 : 200, leash: 300});
           else this._aiHold(f, f._homeAngle);
-        } else if (id === 'austerlitz') {
+        } else if (plan === 'austerlitz:1') {
           const heights = this.objective || {x: 950, y: 520};
           if (role === 'column') {
             const east = this.time < 150 ? e => -Math.max(0, e.x - 1000) * 0.9 : null;
@@ -902,7 +973,7 @@
       const routing = f.status === 'routing';
       let target = null;
       if (routing) {
-        f.targetY = f.team === 0 ? HEIGHT - 16 : 16;
+        f.targetY = this._south[f.team] ? HEIGHT - 16 : 16;
         if (!Number.isFinite(f._retreatX)) f._retreatX = f.x;
         f.targetX = f._retreatX;
       } else if (f.targetId !== null) {
@@ -1193,7 +1264,7 @@
         f._lossFraction -= lost;
         if (f.status === 'routing') {
           if (f.count <= 0) { f.count = 0; f.status = 'defeated'; continue; }
-          if ((f.team === 0 ? HEIGHT - f.y : f.y) < 36) { f.fled = true; f.status = 'defeated'; continue; }
+          if ((this._south[f.team] ? HEIGHT - f.y : f.y) < 36) { f.fled = true; f.status = 'defeated'; continue; }
           const pursuer = this._nearest(f);
           f._safe = effectiveDamage === 0 && (!pursuer || distance(f, pursuer) > 330) ? f._safe + dt : 0;
           if (f._safe > 9 && !f.rallied && !f._spent && !this.collapsed[f.team] && f.count >= f.initial * 0.35) {
@@ -1205,7 +1276,7 @@
             f.morale = 40; f.cohesion = 45;
             f.targetX = f.x; f.targetY = f.y; f.targetId = null;
             f._path = []; f._retreatX = NaN;
-            f._faceAngle = f.team === 0 ? NORTH : SOUTH;
+            f._faceAngle = this._south[f.team] ? NORTH : SOUTH;
             this._event('rally', f);
           }
           continue;

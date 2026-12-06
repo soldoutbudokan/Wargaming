@@ -24,6 +24,7 @@
     </div>
     <div class="settings sidebar" id="settings">
       <div class="sidebar-top"><span class="eyebrow">BATTLE SETTINGS</span><button class="icon-btn mobile-close" id="close-sidebar" aria-label="Close battle settings">×</button></div>
+      <label class="field side-field"><span>Command</span><select id="side" title="Choose which army you command"><option value="0">Carthage</option><option value="1">Rome</option></select></label>
       <label class="field"><span>Soldiers</span><select id="army-size"><option value="1000">1,000 · Skirmish</option><option value="10000" selected>10,000 · Standard</option><option value="25000">25,000 · Grand</option><option value="50000">50,000 · Massive</option><option value="100000">100,000 · Epic</option></select></label>
       <label class="field"><span>Opponent</span><select id="difficulty"><option value="recruit">Cautious</option><option value="veteran" selected>Seasoned</option><option value="marshal">Ruthless</option></select></label>
       <button id="restart" title="Reset the battlefield"><span class="icon" data-icon="restart"></span><span>Reset</span></button>
@@ -40,7 +41,7 @@
           <div class="briefing-head"><span class="eyebrow" id="map-kicker">THE SECOND PUNIC WAR</span><button class="icon-btn" id="briefing-toggle" aria-expanded="true" aria-label="Hide the briefing" title="Hide the briefing">–</button></div>
           <strong id="map-title">The fields of Cannae</strong>
           <div class="briefing-body">
-            <p class="briefing-meta"><span id="location">Apulia, southern Italy</span> · <span id="commander">Hannibal Barca</span> commands <i class="army-dot friendly"></i><b id="army-name">Carthage</b></p>
+            <p class="briefing-meta"><span id="location">Apulia, southern Italy</span> · <span id="commander">Hannibal Barca</span> commands <i class="army-dot friendly"></i><b id="army-name">Carthage</b> <button id="switch-side" class="text-button" title="Fight this battle as the other army">Switch sides</button></p>
             <p id="briefing">Hold the center. Send your cavalry around the flanks and close the circle.</p>
             <p class="objective"><span class="icon" data-icon="flag"></span><span id="objective-text">Break the opposing army's morale.</span></p>
             <p class="history" id="history">Hannibal faced a larger Roman army. His double envelopment became one of history's best-known encirclements.</p>

@@ -429,7 +429,9 @@
       const id = String(this.scenario.id || 'cannae').toLowerCase();
       this.terrainVariant = id.includes('auster') ? 'austerlitz' : id.includes('hasting') ? 'hastings' : 'cannae';
       this.palette = PALETTES[this.terrainVariant];
-      this.teamColors = this.palette.teams.map(team => ({
+      // The player's army is always team 0; when it is the second army its colours swap with it.
+      this.side = this.scenario.side === 1 ? 1 : 0;
+      this.teamColors = (this.side ? [this.palette.teams[1], this.palette.teams[0]] : this.palette.teams).map(team => ({
         main: team.main, trim: team.trim,
         gl: hex(team.main).map(n => n / 255), glTrim: hex(team.trim).map(n => n / 255)
       }));
@@ -719,7 +721,7 @@
         if (frost) house(village.x, village.y, 20, 10, rng() * .6, true);
       }
       for (const camp of (terrain.camps || [])) {
-        const tint = hex(this.teamColors[camp.team === 1 ? 1 : 0].main);
+        const tint = hex(this.teamColors[(camp.team === 1 ? 1 : 0) ^ this.side].main);
         ctx.fillStyle = rgba(shade(bank, .85), .45);
         ctx.beginPath(); ctx.ellipse(camp.x, camp.y, 86, 34, 0, 0, Math.PI * 2); ctx.fill();
         ctx.strokeStyle = 'rgba(70,52,30,.6)'; ctx.lineWidth = 1.6; ctx.setLineDash([3, 2.4]);

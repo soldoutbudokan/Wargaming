@@ -47,6 +47,7 @@ window.BattleRenderer = class MockRenderer {
   render(formations, selected, opts) { this.last = { formations, selected, opts }; this.stats.drawnSoldiers = formations.reduce((n, f) => n + f.count, 0); }
 };
 
+let BATTLES_COUNT = 0;
 const $ = id => { const node = document.getElementById(id); assert.ok(node, `DOM element #${id} exists`); return node; };
 const click = id => $(id).click();
 const set = (id, value, type = 'change') => { const node = $(id); node.value = value; node.dispatchEvent(new window.Event(type, { bubbles: true })); };
@@ -78,6 +79,7 @@ try {
     if (source === 'renderer.js') continue;
     window.eval(fs.readFileSync(path.join(root, source), 'utf8') + `\n//# sourceURL=${source}`);
   }
+  BATTLES_COUNT = window.BATTLES.length;
   tick(.2);
   const api = () => window.fieldCommand;
   assert.ok(api(), 'App initialized');
@@ -222,6 +224,31 @@ try {
     const [hx, hy] = screen(foe.x, foe.y); pointEvent('pointermove', hx, hy); tick(.05);
     assert.equal(api().hoverId, struck.id); assert.equal($('hover-tip').hidden, false);
     assert.ok($('hover-tip').textContent.includes(struck.name));
+  });
+  check('Commanding the other army', () => {
+    scenario(0); assert.equal($('side').options.length, 2); assert.equal($('side').options[1].textContent, 'Rome');
+    set('side', '1'); tick(.2);
+    const eng = api().engine;
+    assert.equal(api().side, 1); assert.equal(eng.side, 1);
+    assert.equal($('friendly-label').textContent, 'ROME'); assert.equal($('enemy-label').textContent, 'CARTHAGE');
+    assert.equal($('army-name').textContent, 'Rome'); assert.ok($('commander').textContent.includes('Varro'));
+    assert.ok($('briefing').textContent.includes('Hannibal has the horsemen'));
+    assert.equal(document.querySelectorAll('.unit-card').length, 12);
+    assert.ok([...document.querySelectorAll('.unit-name')].some(n => n.textContent === 'First legion'));
+    assert.equal(api().renderer.scenario.side, 1);
+    const legion = eng.formations[1]; tapWorld(legion.x, legion.y); assert.equal(api().selected.join(','), '1');
+    tapWorld(legion.x, legion.y + 120, { button: 2 }); assert.equal(legion.command, 'move');
+    const foe = eng.formations[14]; tapWorld(foe.x, foe.y, { button: 2 });
+    assert.equal(legion.command, 'attack'); assert.ok(eng.formations[legion.targetId].team === 1);
+    click('history-button'); assert.ok($('notes-tactic').textContent.includes('Roman plan'));
+    document.querySelector('#history-dialog .dialog-close').click();
+    // The scenario dialog offers both armies; the choice carries over until changed.
+    click('scenario-picker'); const offers = document.querySelectorAll('.scenario-side'); assert.equal(offers.length, BATTLES_COUNT);
+    offers[1].click(); tick(.15);
+    assert.equal(api().engine.scenarioId, 'hastings'); assert.equal(api().side, 1); assert.equal($('friendly-label').textContent, 'ENGLISH');
+    assert.equal(api().engine.objective.holder, 0, 'The English hold the ridge');
+    click('scenario-picker'); document.querySelectorAll('.scenario-option')[0].click(); tick(.15);
+    assert.equal(api().side, 0); assert.equal($('friendly-label').textContent, 'CARTHAGE');
   });
   check('Battle reports and after-action card', () => {
     scenario(0); const eng = api().engine; eng.charge(eng.formations.filter(f => f.team === 0).map(f => f.id));

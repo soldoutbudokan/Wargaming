@@ -37,7 +37,7 @@
   let soundOn = stored('fc-sound', 'on') !== 'off';
   if (audio) audio.setMuted(!soundOn);
   const cue = name => { if (audio) audio.cue(name); };
-  let engine, scenario, running = false, started = false, speed = 1;
+  let engine, scenario, side = 0, running = false, started = false, speed = 1;
   const RECORD_INTERVAL = .25;
   let selected = new Set(), snapshots = [], nextSnapshot = RECORD_INTERVAL;
   let replayMode = false, replayPlaying = false, replayCursor = 0, replayTime = 0;
@@ -142,12 +142,17 @@
     $('briefing-toggle').setAttribute('aria-label', open ? 'Hide the briefing' : 'Show the briefing');
   }
 
-  function loadBattle(id, total = +$('army-size').value) {
-    scenario = BATTLES.find(s => s.id === id) || BATTLES[0];
+  function loadBattle(id, total = +$('army-size').value, command = side) {
+    const battle = BATTLES.find(s => s.id === id) || BATTLES[0];
+    side = command ? 1 : 0;
+    scenario = battleFor(battle, side);
+    $('side').replaceChildren(new Option(battle.friendly, '0'), new Option(battle.enemy, '1'));
+    $('side').value = String(side);
     engine = new BattleEngine({...scenario, difficulty: $('difficulty').value}, total);
     running = false; started = false; replayMode = false; replayPlaying = false;
     selected.clear(); groups.clear(); accumulator = 0; replayCursor = 0; replayTime = 0;
     lastEvent = null; hoverId = null; selectionRect = null; facingPreview = null; zoomPending = 1; panX = panY = 0;
+    lastClick = {id: null, time: 0};
     snapshots = [engine.snapshot()]; nextSnapshot = RECORD_INTERVAL;
     if (audio) { audio.reset(); audio.setStyle(engine.formations.some(f => f.weapon === 'musket') ? 'bugle' : 'horn'); }
     $('replay-tray').hidden = true; $('result-card').hidden = true; $('hover-tip').hidden = true;
@@ -163,8 +168,8 @@
     Object.entries(copy).forEach(([id, text]) => $(id).textContent = text);
     const palette = (BattleRenderer.PALETTES || {})[scenario.id];
     if (palette) {
-      document.documentElement.style.setProperty('--friendly', palette.teams[0].main);
-      document.documentElement.style.setProperty('--enemy', palette.teams[1].main);
+      document.documentElement.style.setProperty('--friendly', palette.teams[side].main);
+      document.documentElement.style.setProperty('--enemy', palette.teams[1 - side].main);
     }
     renderer.setScenario(scenario, engine.terrain); renderer.setFormations(engine.formations); renderer.resetView();
     $('event-feed').replaceChildren(); setBriefing(true);
@@ -175,7 +180,7 @@
       get selected() { return [...selected]; }, get running() { return running; },
       get recordingLength() { return snapshots.length; }, get replayMode() { return replayMode; },
       get replayCursor() { return replayCursor; }, get hoverId() { return hoverId; },
-      get audio() { return audio; }, get soundOn() { return soundOn; }
+      get audio() { return audio; }, get soundOn() { return soundOn; }, get side() { return side; }
     };
   }
 
@@ -564,6 +569,8 @@
   $('zoom-in').onclick = () => centerZoom(1.25); $('zoom-out').onclick = () => centerZoom(.8); $('reset-view').onclick = resetView;
   $('play-button').onclick = toggleRunning; $('restart').onclick = () => { loadBattle(scenario.id); toast('Battlefield reset. Your next move is unwritten.'); };
   $('army-size').onchange = () => { loadBattle(scenario.id); toast(`${format(+$('army-size').value)} soldiers ready. Battle reset.`); };
+  $('side').onchange = () => { loadBattle(scenario.id, undefined, +$('side').value); toast(`You command ${scenario.friendly}. Battle reset.`); };
+  $('switch-side').onclick = () => { loadBattle(scenario.id, undefined, 1 - side); toast(`You command ${scenario.friendly}. Battle reset.`); };
   $('difficulty').onchange = () => { loadBattle(scenario.id); toast(`${$('difficulty').selectedOptions[0].textContent} opponent. Battle reset.`); };
   $('select-all').onclick = all; $('move-order').onclick = () => command('move'); $('hold-order').onclick = () => command('hold'); $('charge-order').onclick = () => command('charge');
   $('inspect-selection').onclick = () => {
@@ -583,7 +590,7 @@
   document.querySelectorAll('[data-speed]').forEach(button => button.onclick = () => { speed = +button.dataset.speed; document.querySelectorAll('[data-speed]').forEach(b => { b.classList.toggle('active', b === button); b.setAttribute('aria-pressed', String(b === button)); }); });
   $('replay-button').onclick = openReplay; $('result-replay').onclick = openReplay; $('exit-replay').onclick = exitReplay;
   $('result-reset').onclick = () => loadBattle(scenario.id);
-  $('result-next').onclick = () => { const next = BATTLES[(BATTLES.indexOf(scenario) + 1) % BATTLES.length]; loadBattle(next.id); toast(`${next.name}. You command ${next.friendly}.`); };
+  $('result-next').onclick = () => { const next = BATTLES[(BATTLES.findIndex(s => s.id === scenario.id) + 1) % BATTLES.length]; loadBattle(next.id); toast(`${scenario.name}. You command ${scenario.friendly}.`); };
   $('replay-play').onclick = () => { if (replayCursor >= snapshots.length - 1) setReplayTime(0); replayPlaying = !replayPlaying; updateUI(); };
   $('replay-scrub').oninput = event => { setReplayTime(snapshots[+event.target.value].time); replayPlaying = false; updateUI(); };
   function setSound(on, byUser) {
@@ -611,9 +618,14 @@
   $('scenario-picker').onclick = () => {
     $('scenario-list').replaceChildren();
     BATTLES.forEach(s => {
-      const b = document.createElement('button'); b.className = 'scenario-option' + (s.id === scenario.id ? ' active' : '');
-      b.innerHTML = `<span class="scenario-art"><span>${s.motif}</span></span><span class="scenario-copy"><small>${s.era}</small><h3>${s.name}</h3><p>${s.summary}</p><span>${s.id === scenario.id ? 'Current battlefield' : 'Take command'} ↗</span></span>`;
-      b.onclick = () => { loadBattle(s.id); $('scenario-dialog').close(); $('settings').classList.remove('open'); toast(`${s.name}. You command ${s.friendly}.`); }; $('scenario-list').append(b);
+      const card = document.createElement('div'); card.className = 'scenario-card' + (s.id === scenario.id ? ' active' : '');
+      const take = command => () => { loadBattle(s.id, undefined, command); $('scenario-dialog').close(); $('settings').classList.remove('open'); toast(`${s.name}. You command ${scenario.friendly}.`); };
+      const b = document.createElement('button'); b.className = 'scenario-option';
+      b.innerHTML = `<span class="scenario-art"><span>${s.motif}</span></span><span class="scenario-copy"><small>${s.era}</small><h3>${s.name}</h3><p>${s.summary}</p><span>Command ${s.friendly} · ${s.commander} ↗</span></span>`;
+      b.onclick = take(0);
+      const other = document.createElement('button'); other.className = 'scenario-side';
+      other.textContent = `Or command ${s.enemy} ↗`; other.onclick = take(1);
+      card.append(b, other); $('scenario-list').append(card);
     }); openDialog('scenario-dialog');
   };
   $('history-button').onclick = () => {

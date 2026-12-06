@@ -212,4 +212,33 @@ for (const [id, ratio] of [['cannae', 0.4], ['hastings', 0.5], ['austerlitz', 0.
   console.log(`${id}: ${battle.winner} after ${battle.time.toFixed(1)} seconds`);
 }
 
-console.log('Engine checks passed: exact 100k counts, period weapons, fatigue/rest, volleys/ammo/reload, facing, friendly obstruction, terrain sight, cover/elevation, squares, ford paths, determinism, snapshots, and complete battles.');
+// Commanding the other army: the rosters swap, the ground and the rules do not.
+for (const [id, ratio] of [['cannae', 0.4], ['hastings', 0.5], ['austerlitz', 0.48]]) {
+  const usual = new BattleEngine({id, ratio}, 10000), swapped = new BattleEngine({id, ratio, side: 1}, 10000);
+  assert.equal(swapped.side, 1);
+  for (let i = 0; i < 12; i++) {
+    const mine = swapped.formations[i], theirs = usual.formations[12 + i];
+    assert.equal(mine.team, 0); assert.equal(mine.id, i);
+    assert.equal(mine.name, theirs.name, 'the player commands the second roster');
+    assert.equal(mine.count, theirs.count, 'each army keeps its share of the soldiers');
+    assert.equal(mine.x, theirs.x); assert.equal(mine.y, theirs.y); assert.equal(mine.angle, theirs.angle);
+    assert.equal(swapped.formations[12 + i].name, usual.formations[i].name);
+  }
+  assert.equal(swapped.friendlyInitial, usual.enemyInitial);
+  if (usual.objective) assert.equal(swapped.objective.holder, 1 - usual.objective.holder, 'the same army holds the ground');
+  // The player's army now retreats north, toward its own edge of the field.
+  const runner = swapped.formations[1]; runner.status = 'routing'; runner.morale = 5;
+  const startY = runner.y; advance(swapped, 4);
+  assert.ok(runner.y < startY, `${id}: a routed formation of the northern army runs north`);
+  // Left alone, the opposing commander attacks rather than waiting forever.
+  const passive = new BattleEngine({id, ratio, side: 1}, 10000);
+  for (let step = 0; step < 18010 && !passive.winner; step++) { passive.update(STEP); if (step % 300 === 0) validate(passive); }
+  assert.equal(passive.resultReason, 'army_routed', `${id}: the opposing army forces a result`);
+  assert.ok(passive.formations.filter(f => f.team === 1).some(f => f.kills > 0), `${id}: the opposing army fights`);
+  const again = new BattleEngine({id, ratio, side: 1}, 10000);
+  advance(again, passive.time);
+  assert.equal(again.winner, passive.winner, 'the swapped battle is deterministic');
+  console.log(`${id} from the other side, no orders: ${passive.winner} after ${passive.time.toFixed(1)} seconds`);
+}
+
+console.log('Engine checks passed: exact 100k counts, period weapons, fatigue/rest, volleys/ammo/reload, facing, friendly obstruction, terrain sight, cover/elevation, squares, ford paths, determinism, snapshots, complete battles, and either army in command.');

@@ -83,7 +83,10 @@
         this.hills = [{ x: 900, y: 430, rx: 680, ry: 220, height: 65, name: 'Senlac ridge' }];
         this.forests = [{ x: 140, y: 180, rx: 150, ry: 170, name: 'Western woodland' },
           { x: 1650, y: 150, rx: 170, ry: 180, name: 'Eastern woodland' },
-          { x: 1570, y: 1060, rx: 190, ry: 120, name: 'Southern woodland' }];
+          { x: 1570, y: 1060, rx: 190, ry: 120, name: 'Southern woodland' },
+          // Steep, wooded ground closed both ends of the English line.
+          { x: 285, y: 455, rx: 95, ry: 125, name: 'Western copse' },
+          { x: 1515, y: 455, rx: 95, ry: 125, name: 'Eastern copse' }];
         this.muds = [{ x: 820, y: 700, rx: 300, ry: 45, name: 'Wet low ground' }];
         this.roads = [[{ x: 905, y: 1200 }, { x: 880, y: 960 }, { x: 930, y: 720 }, { x: 900, y: 470 }, { x: 870, y: 250 }, { x: 900, y: 0 }]];
         this.villages = [{ x: 1545, y: 655, r: 46, name: 'Hedged farmstead' }];
