@@ -62,6 +62,7 @@ renderer.destroy();
 let vertices;
 const draws = [];
 const shaders = [];
+const contacts = [];
 fakeGL = new Proxy({
   ARRAY_BUFFER: 34962, STATIC_DRAW: 35044, POINTS: 0,
   VERTEX_SHADER: 35633, FRAGMENT_SHADER: 35632,
@@ -69,7 +70,8 @@ fakeGL = new Proxy({
   getShaderParameter: () => true, createProgram: () => ({}), getProgramParameter: () => true,
   createBuffer: () => ({}), getUniformLocation: (_, name) => name, getAttribLocation: () => 0,
   bufferData: (_, data) => { vertices = data; },
-  drawArrays: (_, start, count) => draws.push({start, count})
+  drawArrays: (_, start, count) => draws.push({start, count}),
+  uniform3fv: (location, values) => { if (location === 'u_contact') contacts.push(Array.from(values)); }
 }, {get: (object, key) => key in object ? object[key] : () => {}});
 const gpu = new BattleRenderer(container);
 gpu.setScenario({id: 'austerlitz'}, engine.terrain);
@@ -81,5 +83,39 @@ assert.equal(draws.length, 24);
 assert.equal(draws.reduce((sum, draw) => sum + draw.count, 0), 99993);
 assert(shaders.every(source => source.includes('uniform mediump vec2 u_rotation;')));
 assert(shaders.every(source => source.includes('varying mediump float v_shade;')));
+assert(shaders.some(source => source.includes('uniform vec3 u_contact[3];')));
+assert.equal(contacts.length, 24, 'every formation is drawn with its lines of contact');
+assert(contacts.every(lines => lines.length === 9 && lines.every(Number.isFinite)));
+assert(contacts.every(lines => lines[2] === 1e6), 'armies that have not met have no line to stop at');
+
+// Soldier-level contact: enemies that touch stop at one shared line.
+{
+  const near = (a, b) => Math.abs(a - b) < 1e-9;
+  const A = {id: 0, team: 0, count: 100, x: 500, y: 500, angle: -Math.PI / 2, width: 120, depth: 40, status: 'fighting'};
+  const B = {id: 12, team: 1, count: 100, x: 500, y: 464, angle: Math.PI / 2, width: 80, depth: 40, status: 'fighting'};
+  let lines = gpu.contactLines([A, B]);
+  const a = lines.get(0)[0], b = lines.get(12)[0];
+  assert(near(a[0], 0) && near(a[1], -1) && near(a[2], 18), 'the line sits in the middle of a 4 m overlap');
+  assert(near(b[0], 0) && near(b[1], 1) && near(b[2], 18));
+  assert(near(A.y + a[1] * a[2], B.y + b[1] * b[2]), 'both formations stop at the same line');
+  B.y = 458; lines = gpu.contactLines([A, B]);
+  assert(near(lines.get(0)[0][2], 21) && near(lines.get(12)[0][2], 21), 'a narrow gap is split between them');
+  B.y = 420; assert.equal(gpu.contactLines([A, B]).size, 0, 'formations apart are left alone');
+  B.y = 464;
+  for (const change of [{team: 0}, {status: 'routing'}, {away: true}, {fled: true}, {count: 0}]) {
+    assert.equal(gpu.contactLines([A, {...B, ...change}]).size, 0, 'friends, routers and absent formations do not block');
+  }
+  // A charge into the end of the line stops at the flank, not the front.
+  const C = {id: 13, team: 1, count: 100, x: 578, y: 500, angle: Math.PI, width: 60, depth: 40, status: 'fighting'};
+  const flank = gpu.contactLines([A, C]).get(0)[0];
+  assert(near(flank[0], 1) && near(flank[1], 0) && near(flank[2], 59));
+  // Surrounded formations keep their three deepest contacts.
+  const ring = [B, C, {...C, id: 14, x: 422, angle: 0}, {...B, id: 15, y: 538, angle: -Math.PI / 2}];
+  lines = gpu.contactLines([A, ...ring]);
+  assert.equal(lines.get(0).length, 3);
+  assert(lines.get(0).every(line => line[3] >= 2));
+  gpu.render([{...engine.formations[0], ...A}, {...engine.formations[12], ...B}], new Set(), {time: .4});
+  assert(near(contacts.at(-2)[2], 18) && near(contacts.at(-1)[2], 18) && contacts.at(-1)[5] === 1e6, 'the lines reach the shader');
+}
 gpu.destroy();
-console.log('PASS renderer: shared terrain, 100k buffers and survivor counts, troop identities, detail zoom, coordinate transforms, effects, casualty marks and replay reset, matching shader precision.');
+console.log('PASS renderer: shared terrain, 100k buffers and survivor counts, troop identities, detail zoom, coordinate transforms, effects, casualty marks and replay reset, matching shader precision, shared lines of contact.');

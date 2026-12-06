@@ -53,6 +53,60 @@ window.BATTLES = [
       objective: 'Break the French army. You hold the Pratzen Heights; losing them shakes your whole army. Morning fog shortens every musket and gun.',
       tactic: 'The Allied plan sent most of the army against the French right and left the center thin. French troops came out of the fog onto the Pratzen Heights and cut the army in two. Press the attack on the right, but keep enough on the heights to hold them.'
     }
+  },
+  {
+    id: 'gaugamela', name: 'Gaugamela', era: '331 BCE · ANCIENT WORLD', date: '1 October 331 BCE',
+    location: 'Near Mosul, northern Iraq', commander: 'Alexander of Macedon', friendly: 'Macedon', enemy: 'Persia', ratio: 0.44,
+    war: 'THE WARS OF ALEXANDER', mapTitle: 'The plain of Gaugamela', motif: 'IV',
+    summary: 'An open plain. A charge at a king.',
+    briefing: 'You are outnumbered on open ground and both flanks hang in the air. Hold with the phalanx, keep the second line ready to face outward, and send the Companions at Darius when a gap opens.',
+    objective: 'Break the Persian army. Darius rides with the Royal kinsmen behind the center: rout them and Persia wavers.',
+    history: 'Darius chose a wide plain for his cavalry and chariots. Alexander drew the Persian wings outward, then charged the gap toward Darius.',
+    context: 'Darius III gathered a large army on a plain cleared for cavalry and scythed chariots. Alexander advanced at an angle toward his right, pulling Persian horsemen after him. When the Persian line thinned, he turned the Companion cavalry and the nearest infantry against the center, and Darius fled.',
+    tactic: 'Alexander kept a second line behind his phalanx so the army could face an attack from any side. The decisive blow was a cavalry wedge aimed at the Persian king, not at the mass of his army. Let the Persian horse come to you, guard both flanks, and strike the general.',
+    source: 'https://www.britannica.com/event/Battle-of-Gaugamela', sourceName: 'Encyclopaedia Britannica',
+    reverse: {
+      commander: 'Darius III',
+      briefing: 'You have the numbers and the horsemen, and the ground is yours. Overlap both Macedonian flanks with cavalry, hold the center around the king, and do not let a gap open in front of Darius.',
+      objective: 'Break the Macedonian army. Alexander leads the Companion cavalry on their right: rout them and Macedon wavers. Guard your own king.',
+      tactic: 'The Persian plan was to envelop a smaller army on open ground. It failed when the cavalry on the left was drawn away and a gap opened near the king. Keep your wings working round the flanks, but keep the center closed and the royal guard out of the first fight.'
+    }
+  },
+  {
+    id: 'agincourt', name: 'Agincourt', era: '1415 · MEDIEVAL WORLD', date: '25 October 1415',
+    location: 'Azincourt, northern France', commander: 'Henry V of England', friendly: 'English', enemy: 'French', ratio: 0.38,
+    war: 'THE HUNDRED YEARS’ WAR', mapTitle: 'Between the woods', motif: 'V',
+    summary: 'Mud, stakes and the longbow.',
+    briefing: 'Let them come through the mud. Your archers stand behind stakes that stop a charge from the front, as long as they stay put. When the French foot reaches your line, tired and crowded, throw everything at it before the next wave arrives.',
+    objective: 'Break the French army, or still hold your ground when the day ends. The French must come to you.',
+    history: 'A tired English army blocked a narrow field between two woods. French men-at-arms crossed deep mud under arrows and were beaten in a crush at the English line.',
+    context: 'Henry V’s army was marching for Calais when a larger French force barred the road. Rain had turned the ploughed field between the woods of Azincourt and Tramecourt to mud. The French attacked on foot in dense lines; arrows, mud and the narrow front broke up the advance before it reached the English men-at-arms.',
+    tactic: 'The woods kept the French from using their numbers, and the mud wore them out before the fighting began. English archers then joined the hand-to-hand fight against men too tired and crowded to defend themselves. Hold your position, keep shooting, and counterattack each French line as it arrives.',
+    source: 'https://www.britannica.com/event/Battle-of-Agincourt', sourceName: 'Encyclopaedia Britannica',
+    reverse: {
+      commander: 'The Constable of France',
+      briefing: 'The open field is a trap: deep mud under the longbows. The woods on either side are slower than open ground but far better than the mud, and they hide you from the archers. Work round both flanks before the center moves.',
+      objective: 'Break the English army before the day ends. If Henry still holds his ground at dusk, he has won.',
+      tactic: 'The French attack went straight down the muddy field, on a front too narrow for its numbers, and each line arrived exhausted. Stakes protect the English archers only from the front. Send men through the woods to take the archers from the side, and bring the center forward only when the flanks are in contact.'
+    }
+  },
+  {
+    id: 'waterloo', name: 'Waterloo', era: '1815 · AGE OF EMPIRES', date: '18 June 1815',
+    location: 'Mont-Saint-Jean, Belgium', commander: 'Napoleon Bonaparte', friendly: 'France', enemy: 'Allies', ratio: 0.46,
+    war: 'THE HUNDRED DAYS', mapTitle: 'The ridge of Mont-Saint-Jean', motif: 'VI',
+    summary: 'A ridge to break. A clock running out.',
+    briefing: 'Wellington holds the ridge and two fortified farms. The Prussians are marching toward your right and will reach the field in about two and a half minutes. Break the ridge before they arrive in strength: attack together, not in pieces.',
+    objective: 'Break the Allied army before the day ends. Taking the Mont-Saint-Jean ridge shakes them. Prussian corps arrive from the east at 2:30 and 3:35.',
+    history: 'Napoleon attacked Wellington’s army on a ridge south of Brussels. The Allied line held through the afternoon until the Prussians arrived on the French flank.',
+    context: 'Napoleon needed to beat Wellington before Blücher’s Prussians could join him. Wet ground delayed the French attack. The fortified farms of Hougoumont and La Haye Sainte broke up the assaults on the ridge, and by evening Prussian troops were fighting in Plancenoit behind the French right.',
+    tactic: 'French infantry, cavalry and guns attacked one after another instead of together, and Wellington’s squares held against unsupported cavalry. Time decided the battle. Combine your arms: guns to shake a formation, infantry to fix it, cavalry to break it. Keep a force facing east for the Prussians.',
+    source: 'https://www.britannica.com/event/Battle-of-Waterloo', sourceName: 'Encyclopaedia Britannica',
+    reverse: {
+      commander: 'The Duke of Wellington',
+      briefing: 'Hold the ridge and the two farms until the Prussians come. Form square against cavalry, keep your horsemen back for a counterstroke, and give the Prussians orders the moment they arrive on your left.',
+      objective: 'Break the French army, or still hold the field when the day ends. Prussian corps join you from the east at 2:30 and 3:35.',
+      tactic: 'Wellington kept most of his infantry behind the crest, out of the worst of the French guns, and fed reserves to whichever part of the line was failing. The garrisons of Hougoumont and La Haye Sainte tied up far more French troops than they cost. Hold, repair the line, and attack only when the Prussians are in the fight.'
+    }
   }
 ];
 

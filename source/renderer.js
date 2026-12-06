@@ -43,6 +43,37 @@
       roof: ['#a5563b', '#7c3f2c'], hedge: '#5c6048', clouds: 0.1
     }
   };
+  // `base` names the family of ground detail a battle shares: dry plain, green fields or winter.
+  PALETTES.cannae.base = 'cannae'; PALETTES.cannae.seed = 216; PALETTES.cannae.label = ['APULIAN PLAIN', 1010, 215];
+  PALETTES.hastings.base = 'hastings'; PALETTES.hastings.seed = 1066;
+  PALETTES.austerlitz.base = 'austerlitz'; PALETTES.austerlitz.seed = 1805;
+  PALETTES.gaugamela = {
+    base: 'cannae', seed: 331, label: ['PLAIN OF GAUGAMELA', 900, 615],
+    teams: [{main: '#8a4aa8', trim: '#f0e2b6'}, {main: '#c9891f', trim: '#1f6f78'}],
+    ground: ['#d2bb84', '#c2ac74', '#e2cf9c'], far: '#8a7c58', snow: null,
+    water: ['#4a8088', '#7fb0ae'], bank: '#c8b488',
+    trees: ['#7c8446', '#69733a', '#909552', '#84894a'],
+    fields: ['#d6c184', '#c9b274', '#e0cd96', '#bfa96c', '#d0b878'],
+    roof: ['#c9a876', '#9a7c50'], hedge: '#787a48', clouds: 0.08
+  };
+  PALETTES.agincourt = {
+    base: 'hastings', seed: 1415,
+    teams: [{main: '#b6332b', trim: '#ecca62'}, {main: '#2f5bb0', trim: '#ecca62'}],
+    ground: ['#8c8f58', '#7b7f4c', '#a09a66'], far: '#585c40', snow: null,
+    water: ['#46707c', '#7aa2a0'], bank: '#8a845a',
+    trees: ['#6f6a34', '#5a5a2e', '#8c7a34', '#a8782e', '#98602a', '#66663a'],
+    fields: ['#94905a', '#86804e', '#a69a64', '#7a7848', '#8f8656'],
+    roof: ['#a88c58', '#7e6840'], hedge: '#4c5230', clouds: 0.26
+  };
+  PALETTES.waterloo = {
+    base: 'hastings', seed: 1815,
+    teams: [{main: '#3158b4', trim: '#f2ede0'}, {main: '#b83b30', trim: '#f0e4c4'}],
+    ground: ['#8fa458', '#7e9449', '#b4b468'], far: '#5b6c42', snow: null,
+    water: ['#46768a', '#7ea8aa'], bank: '#8e8c5c',
+    trees: ['#4c7034', '#40622e', '#5f7f3a', '#6c8640'],
+    fields: ['#a6b25c', '#c4b866', '#8aa04c', '#cfc070', '#98aa54'],
+    roof: ['#b0583c', '#84402c'], hedge: '#415c2c', clouds: 0.22
+  };
 
   function random(seed) {
     return function () {
@@ -80,6 +111,10 @@
     ctx.closePath();
   }
 
+  // Formations this close are treated as touching, so loose ranks do not mingle across a narrow gap.
+  const CONTACT_GAP = 5;
+  const NO_CONTACT = new Float32Array([0, 0, 1e6, 0, 0, 1e6, 0, 0, 1e6]);
+
   const VERTEX_SHADER = `
     precision highp float;
     attribute vec2 a_offset;
@@ -101,6 +136,7 @@
     uniform float u_disorder;
     uniform float u_rout;
     uniform float u_seed;
+    uniform vec3 u_contact[3];
     varying mediump float v_shade;
     varying mediump float v_hash;
     float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -126,6 +162,12 @@
       float surge = .55 + .65 * sin(u_time * 5.5 + h1 * 6.2832);
       world += u_foe * u_engaged * near * u_spacing * surge;
       world += vec2(-u_foe.y, u_foe.x) * u_engaged * near * u_spacing * .32 * sin(u_time * 4.1 + h2 * 6.2832);
+      // Nobody walks through the enemy: men who would cross a line of contact crowd up behind it.
+      for (int i = 0; i < 3; i++) {
+        vec3 line = u_contact[i];
+        float over = dot(world - u_position, line.xy) - line.z;
+        if (over > 0.0) world -= line.xy * (over * (1.0 + .3 * h2) + u_spacing * (h1 * .9 - .4) * min(1.0, over / u_spacing));
+      }
       vec2 screen = (world - u_camera) * u_scale;
       gl_Position = vec4(screen.x * 2.0 / u_resolution.x, -screen.y * 2.0 / u_resolution.y, 0.0, 1.0);
       gl_PointSize = u_size;
@@ -237,7 +279,7 @@
     }
   `;
 
-  const UNIFORMS = ['position', 'extent', 'camera', 'resolution', 'rotation', 'trailPosition', 'trailRotation', 'foe', 'reach',
+  const UNIFORMS = ['contact', 'position', 'extent', 'camera', 'resolution', 'rotation', 'trailPosition', 'trailRotation', 'foe', 'reach',
     'engaged', 'scale', 'size', 'spacing', 'time', 'moving', 'disorder', 'rout', 'seed', 'color', 'trim', 'kind', 'detail', 'alpha'];
 
   class BattleRenderer {
@@ -427,8 +469,8 @@
     setScenario(scenario, terrain) {
       this.scenario = scenario || {};
       const id = String(this.scenario.id || 'cannae').toLowerCase();
-      this.terrainVariant = id.includes('auster') ? 'austerlitz' : id.includes('hasting') ? 'hastings' : 'cannae';
-      this.palette = PALETTES[this.terrainVariant];
+      this.palette = PALETTES[id] || PALETTES[id.includes('auster') ? 'austerlitz' : id.includes('hasting') ? 'hastings' : 'cannae'];
+      this.terrainVariant = this.palette.base;
       // The player's army is always team 0; when it is the second army its colours swap with it.
       this.side = this.scenario.side === 1 ? 1 : 0;
       this.teamColors = (this.side ? [this.palette.teams[1], this.palette.teams[0]] : this.palette.teams).map(team => ({
@@ -500,7 +542,7 @@
       const palette = this.palette;
       const STEP = 2;   // world units per ground pixel
       const gw = (WORLD_W + MARGIN * 2) / STEP, gh = (WORLD_H + MARGIN * 2) / STEP;
-      const seed = this.terrainVariant === 'austerlitz' ? 1805 : this.terrainVariant === 'hastings' ? 1066 : 216;
+      const seed = this.palette.seed;
       const broad = noiseField(seed), fine = noiseField(seed + 9);
       const height = new Float32Array(gw * gh), tone = new Float32Array(gw * gh), grain = new Float32Array(gw * gh);
       for (let j = 0; j < gh; j++) {
@@ -558,7 +600,7 @@
       const palette = this.palette, variant = this.terrainVariant;
       const frost = variant === 'austerlitz';
       const terrain = this.terrain || { hills: [], forests: [], waters: [], fords: [], muds: [], roads: [], villages: [], camps: [] };
-      const rng = random(frost ? 610 : variant === 'hastings' ? 1066 : 216);
+      const rng = random(frost ? 610 : palette.seed);
       const sample = (x, y) => terrain.sample ? terrain.sample(clamp(x, 1, WORLD_W - 1), clamp(y, 1, WORLD_H - 1)) : { type: 'plain', elevation: 0 };
       ctx.setTransform(MAP_SCALE, 0, 0, MAP_SCALE, MARGIN * MAP_SCALE, MARGIN * MAP_SCALE);
       this.paintGround(ctx);
@@ -777,7 +819,7 @@
       for (const ford of terrain.fords) this.mapLabel(ctx, 'FORD', ford.x + ford.r + 24, ford.y - 14, 9, .62);
       for (const village of (terrain.villages || [])) this.mapLabel(ctx, village.name.toUpperCase(), village.x, village.y - village.r - 8, 10, .68);
       for (const camp of (terrain.camps || [])) this.mapLabel(ctx, camp.name.toUpperCase(), camp.x, camp.y + (camp.y < 600 ? 52 : -44), 10, .6);
-      if (variant === 'cannae') this.mapLabel(ctx, 'APULIAN PLAIN', 1010, 215, 16, .5);
+      if (palette.label) this.mapLabel(ctx, palette.label[0], palette.label[1], palette.label[2], 16, .5);
 
       // The playable field ends at a faint surveyed line.
       ctx.strokeStyle = 'rgba(30,34,22,.4)'; ctx.lineWidth = 1.4; ctx.setLineDash([10, 7]);
@@ -859,13 +901,14 @@
       // Each formation darkens the ground it stands on; less so up close.
       const ground = clamp(1.5 / scale, .3, 1);
       for (const f of formations) {
-        if (!(f.count > 0) || f.fled || f.status === 'routing') continue;
+        if (!(f.count > 0) || f.fled || f.away || f.status === 'routing') continue;
         const w = f.width || 100, d = f.depth || 60;
         ctx.save(); ctx.translate(f.x, f.y); ctx.rotate((f.angle || 0) + Math.PI / 2);
         ctx.fillStyle = `rgba(14,16,8,${.08 * ground})`; roundedRect(ctx, -w / 2 - 3, -d / 2 - 3, w + 6, d + 6, 5); ctx.fill();
         ctx.fillStyle = `rgba(14,16,8,${.08 * ground})`; roundedRect(ctx, -w / 2 - .5, -d / 2 - .5, w + 1, d + 1, 3); ctx.fill();
         ctx.restore();
       }
+      this.contacts = this.contactLines(formations);
       if (this.gl && !this.contextLost) this.drawGL(formations, opts);
       else if (this.troopContext) this.drawCanvasTroops(formations);
       this.drawOverlay(formations, selectedIds, opts);
@@ -893,6 +936,39 @@
       ctx.restore();
     }
 
+    // Where two enemy formations overlap, both stop at a shared line through the middle of the overlap.
+    // Returns id -> up to three lines, each [nx, ny, distance from the formation's centre].
+    contactLines(formations) {
+      const lines = new Map(), boxes = [];
+      for (const f of formations) {
+        if (!(f.count > 0) || f.fled || f.away || f.status === 'routing' || f.status === 'routed' || f.status === 'defeated') continue;
+        const a = f.angle || 0, c = Math.cos(a), s = Math.sin(a);
+        boxes.push({f, x: f.x, y: f.y, axes: [[c, s, (f.depth || 60) / 2], [-s, c, (f.width || 100) / 2]]});
+      }
+      const radius = (b, nx, ny) => Math.abs(nx * b.axes[0][0] + ny * b.axes[0][1]) * b.axes[0][2] + Math.abs(nx * b.axes[1][0] + ny * b.axes[1][1]) * b.axes[1][2];
+      const add = (id, line) => { const list = lines.get(id); if (list) list.push(line); else lines.set(id, [line]); };
+      for (let i = 0; i < boxes.length; i++) {
+        for (let j = i + 1; j < boxes.length; j++) {
+          const a = boxes[i], b = boxes[j];
+          if (a.f.team === b.f.team) continue;
+          const dx = b.x - a.x, dy = b.y - a.y;
+          let best = null;
+          for (const axis of [a.axes[0], a.axes[1], b.axes[0], b.axes[1]]) {
+            const along = dx * axis[0] + dy * axis[1], ra = radius(a, axis[0], axis[1]), rb = radius(b, axis[0], axis[1]);
+            const overlap = ra + rb - Math.abs(along);
+            if (overlap <= -CONTACT_GAP) { best = null; break; }
+            if (!best || overlap < best.overlap) best = {overlap, sign: along < 0 ? -1 : 1, nx: axis[0], ny: axis[1], ra, rb};
+          }
+          if (!best) continue;
+          const nx = best.nx * best.sign, ny = best.ny * best.sign;
+          add(a.f.id, [nx, ny, best.ra - best.overlap / 2, best.overlap]);
+          add(b.f.id, [-nx, -ny, best.rb - best.overlap / 2, best.overlap]);
+        }
+      }
+      for (const list of lines.values()) if (list.length > 3) { list.sort((p, q) => q[3] - p[3]); list.length = 3; }
+      return lines;
+    }
+
     drawGL(formations, opts) {
       const gl = this.gl;
       const u = this.uniforms;
@@ -913,7 +989,7 @@
         const batch = this.batches.get(f.id);
         if (!batch) continue;
         const count = clamp(Math.floor(f.count || 0), 0, batch.initial);
-        if (!count || f.fled) continue;
+        if (!count || f.fled || f.away) continue;
         const width = f.width || 100;
         const depth = f.depth || 60;
         const routing = f.status === 'routing' || f.status === 'routed';
@@ -934,6 +1010,13 @@
           const turn = f.foeAngle - (f.angle || 0);
           reach = Math.abs(Math.cos(turn)) * depth / 2 + Math.abs(Math.sin(turn)) * width / 2;
         }
+        const touching = this.contacts && this.contacts.get(f.id);
+        if (touching) {
+          const packed = this.contactBuffer || (this.contactBuffer = new Float32Array(9));
+          packed.set(NO_CONTACT);
+          touching.forEach((line, i) => { packed[i * 3] = line[0]; packed[i * 3 + 1] = line[1]; packed[i * 3 + 2] = line[2]; });
+          gl.uniform3fv(u.contact, packed);
+        } else gl.uniform3fv(u.contact, NO_CONTACT);
         gl.uniform2f(u.position, f.x, f.y);
         gl.uniform2f(u.extent, width, depth);
         gl.uniform2f(u.rotation, Math.cos(angle), Math.sin(angle));
@@ -1083,7 +1166,7 @@
         const batch = this.batches.get(f.id);
         if (!batch) continue;
         const count = clamp(Math.floor(f.count || 0), 0, batch.initial);
-        if (!count || f.fled) continue;
+        if (!count || f.fled || f.away) continue;
         const width = f.width || 100;
         const depth = f.depth || 60;
         const spacing = Math.sqrt(width * depth / Math.max(1, batch.initial));
@@ -1126,6 +1209,15 @@
           batch.tileCount = count;
         }
         ctx.save();
+        // The cached regiment cannot crowd up, so the fallback simply cuts it off at each line of contact.
+        for (const line of (this.contacts && this.contacts.get(f.id)) || []) {
+          const far = (width + depth) * this.scale + 40, d = line[2] * this.scale + 1;
+          const ex = position.x + line[0] * d, ey = position.y + line[1] * d, tx = -line[1] * far, ty = line[0] * far;
+          ctx.beginPath();
+          ctx.moveTo(ex + tx, ey + ty); ctx.lineTo(ex - tx, ey - ty);
+          ctx.lineTo(ex - tx - line[0] * far * 2, ey - ty - line[1] * far * 2); ctx.lineTo(ex + tx - line[0] * far * 2, ey + ty - line[1] * far * 2);
+          ctx.closePath(); ctx.clip();
+        }
         ctx.translate(position.x, position.y);
         ctx.rotate((f.angle || 0) + Math.PI / 2);
         ctx.scale(this.scale, this.scale);
@@ -1164,7 +1256,7 @@
       };
       const rand = (seed, i) => { const v = Math.sin(seed * 12.9898 + i * 78.233) * 43758.5453; return v - Math.floor(v); };
       for (const f of formations) {
-        if (!(f.count > 0) || f.fled) continue;
+        if (!(f.count > 0) || f.fled || f.away) continue;
         if (!opts.paused && ['moving', 'charging', 'routing'].includes(f.status)) {
           const horse = f.type === 'cavalry', fast = f.status !== 'moving';
           const cos = Math.cos(f.angle), sin = Math.sin(f.angle), puffs = horse && fast ? 3 : 2;
@@ -1317,7 +1409,25 @@
       ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
       ctx.globalAlpha = 1;
       ctx.clearRect(0, 0, this.width, this.height);
-      const present = f => f.count > 0 && !f.fled;
+      const present = f => f.count > 0 && !f.fled && !f.away;
+
+      // Sharpened stakes stay in the ground where the archers planted them.
+      for (const f of formations) {
+        if (!f.stakes || !Number.isFinite(f.stakeX)) continue;
+        const fx = Math.cos(f.stakeAngle), fy = Math.sin(f.stakeAngle), reach = f.depth / 2 + 7, half = f.width / 2 + 4;
+        const n = clamp(Math.round(f.width / 9), 5, 40), len = clamp(8 * scale, 3, 13);
+        ctx.save(); ctx.lineCap = 'round'; ctx.globalAlpha = f.staked ? 1 : .55;
+        for (const [color, width] of [['rgba(24,18,10,.8)', 3], ['#c9ae7c', 1.3]]) {
+          ctx.strokeStyle = color; ctx.lineWidth = width; ctx.beginPath();
+          for (let i = 0; i < n; i++) {
+            const across = -half + (i + .5) * (2 * half / n);
+            const p = this.worldToScreen(f.stakeX + fx * reach - fy * across, f.stakeY + fy * reach + fx * across);
+            ctx.moveTo(p.x - fx * len * .25, p.y - fy * len * .25); ctx.lineTo(p.x + fx * len * .75, p.y + fy * len * .75);
+          }
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
 
       const goal = opts.objective;
       if (goal) {
@@ -1355,7 +1465,7 @@
         const label = opts.deployLabel || 'DEPLOYMENT ZONE';
         ctx.font = '600 10px "Inter", "Segoe UI", Arial, sans-serif';
         const w = ctx.measureText(label).width + 18, south = zone.y0 > 600 || zone.y1 > 900;
-        const x = clamp((a.x + b.x) / 2, w / 2 + 8, this.width - w / 2 - 8), y = clamp(south ? b.y - 13 : a.y + 13, 14, this.height - 14);
+        const x = clamp(Math.min(a.x, b.x) + w / 2 + 10, w / 2 + 8, this.width - w / 2 - 8), y = clamp(south ? b.y - 13 : a.y + 13, 14, this.height - 14);
         ctx.fillStyle = 'rgba(16,20,18,.78)'; roundedRect(ctx, x - w / 2, y - 9, w, 18, 9); ctx.fill();
         ctx.fillStyle = '#f1ead3'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(label, x, y + .5);
         ctx.restore();
@@ -1600,7 +1710,7 @@
       ctx.fillStyle = 'rgba(8,12,8,.2)'; ctx.fillRect(0, 0, w, h);
       const sx = w / WORLD_W, sy = h / WORLD_H;
       for (const f of formations) {
-        if (!(f.count > 0) || f.fled) continue;
+        if (!(f.count > 0) || f.fled || f.away) continue;
         const bw = Math.max(6, (f.width || 100) * sx), bh = Math.max(3.5, (f.depth || 60) * sy);
         ctx.save(); ctx.translate(f.x * sx, f.y * sy); ctx.rotate((f.angle || 0) + Math.PI / 2);
         ctx.globalAlpha = f.status === 'routing' ? .5 : 1;

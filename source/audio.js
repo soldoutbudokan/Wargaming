@@ -247,7 +247,8 @@
 
     // Battle reports from the engine: rout, rally, general, collapse, objective.
     event(type, ours) {
-      const name = {rout: 'rout', rally: 'rally', general: 'general', collapse: 'collapse', objective: 'objective'}[type];
+      // Reinforcements reaching the field sound like a rally: good news for one side, bad for the other.
+      const name = {rout: 'rout', rally: 'rally', arrive: 'rally', general: 'general', collapse: 'collapse', objective: 'objective'}[type];
       return name ? this.cue(name + (ours ? 'Ours' : 'Enemy')) : false;
     }
 

@@ -104,6 +104,34 @@
           { x: 1255, y: 742, r: 48, name: 'Sokolnitz' }, { x: 1418, y: 818, r: 42, name: 'Telnitz' }];
         this.roads = [[{ x: 0, y: 1010 }, { x: 420, y: 1040 }, { x: 800, y: 960 }, { x: 990, y: 612 }, { x: 1080, y: 330 }, { x: 1190, y: 0 }],
           [{ x: 990, y: 612 }, { x: 1255, y: 742 }, { x: 1418, y: 818 }, { x: 1800, y: 700 }]];
+      } else if (scenarioId === 'gaugamela') {
+        // Darius chose an open plain and had it levelled for his chariots.
+        this.hills = [{ x: 300, y: 120, rx: 280, ry: 120, height: 22, name: 'Northern foothills' }];
+        this.forests = [{ x: 1660, y: 1095, rx: 110, ry: 70, name: 'Thorn scrub' }];
+        this.villages = [{ x: 1560, y: 150, r: 44, name: 'Gaugamela' }];
+        this.roads = [[{ x: 0, y: 610 }, { x: 600, y: 590 }, { x: 1200, y: 625 }, { x: 1800, y: 600 }]];
+        this.camps = [{ x: 900, y: 1140, team: 0, name: 'Macedonian camp' }, { x: 900, y: 62, team: 1, name: 'Persian camp' }];
+      } else if (scenarioId === 'agincourt') {
+        // Two woods squeeze the field into a funnel of wet ploughland.
+        this.forests = [{ x: 310, y: 560, rx: 250, ry: 430, name: 'Azincourt wood' },
+          { x: 1490, y: 560, rx: 250, ry: 430, name: 'Tramecourt wood' }];
+        this.muds = [{ x: 900, y: 575, rx: 345, ry: 165, name: 'Ploughed mud', speed: 0.36 }];
+        this.villages = [{ x: 230, y: 90, r: 44, name: 'Azincourt' }, { x: 1600, y: 95, r: 42, name: 'Tramecourt' },
+          { x: 1130, y: 1120, r: 44, name: 'Maisoncelle' }];
+        this.roads = [[{ x: 900, y: 1200 }, { x: 885, y: 820 }, { x: 912, y: 420 }, { x: 900, y: 0 }]];
+        this.camps = [{ x: 760, y: 1130, team: 0, name: 'English baggage' }, { x: 900, y: 62, team: 1, name: 'French camp' }];
+      } else if (scenarioId === 'waterloo') {
+        this.hills = [{ x: 900, y: 395, rx: 780, ry: 150, height: 40, name: 'Mont-Saint-Jean ridge' },
+          { x: 900, y: 950, rx: 620, ry: 130, height: 22, name: 'La Belle Alliance ridge' }];
+        this.villages = [{ x: 520, y: 600, r: 50, name: 'Hougoumont' }, { x: 905, y: 548, r: 40, name: 'La Haye Sainte' },
+          { x: 1400, y: 565, r: 44, name: 'Papelotte' }, { x: 1490, y: 975, r: 48, name: 'Plancenoit' },
+          { x: 900, y: 140, r: 46, name: 'Mont-Saint-Jean' }];
+        this.forests = [{ x: 455, y: 700, rx: 105, ry: 62, name: 'Hougoumont wood' },
+          { x: 1700, y: 760, rx: 90, ry: 60, name: 'Paris wood' }, { x: 150, y: 170, rx: 140, ry: 150, name: 'Forest of Soignes' }];
+        this.muds = [{ x: 900, y: 690, rx: 400, ry: 50, name: 'Rain-soaked valley' }];
+        this.roads = [[{ x: 900, y: 1200 }, { x: 905, y: 900 }, { x: 905, y: 548 }, { x: 900, y: 140 }, { x: 892, y: 0 }],
+          [{ x: 0, y: 425 }, { x: 600, y: 412 }, { x: 905, y: 432 }, { x: 1400, y: 445 }, { x: 1800, y: 470 }],
+          [{ x: 1800, y: 800 }, { x: 1490, y: 975 }, { x: 905, y: 900 }]];
       }
       for (const water of this.waters) if (water.kind === 'river') water.points = smoothCourse(water.points, 4);
       this._columns = WIDTH / CELL;
@@ -159,7 +187,7 @@
         }
       }
       for (const mud of this.muds) {
-        if (ellipse(x, y, mud) <= 1) return { ...base, type: 'mud', name: mud.name || 'Mud', speed: 0.62 };
+        if (ellipse(x, y, mud) <= 1) return { ...base, type: 'mud', name: mud.name || 'Mud', speed: mud.speed || 0.62 };
       }
       return base;
     }

@@ -10,6 +10,7 @@ for (const file of ['terrain.js', 'engine.js']) vm.runInContext(fs.readFileSync(
 const BattleEngine = context.window.BattleEngine;
 const STEP = 1 / 30;
 const ids = Array.from({length: 12}, (_, i) => i);
+const BATTLES = [['cannae', 0.4], ['hastings', 0.5], ['austerlitz', 0.48], ['gaugamela', 0.44], ['agincourt', 0.38], ['waterloo', 0.46]];
 
 function advance(engine, seconds) {
   for (let i = 0; i < Math.ceil(seconds / STEP); i++) engine.update(STEP);
@@ -195,7 +196,7 @@ if (first.effects.length) {
   assert.equal(snapshotEffect.effects[0].x, original, 'recorded effects are cloned');
 }
 
-for (const [id, ratio] of [['cannae', 0.4], ['hastings', 0.5], ['austerlitz', 0.48]]) {
+for (const [id, ratio] of BATTLES) {
   const battle = new BattleEngine({id, ratio}, 100000);
   battle.charge(ids);
   for (let step = 0; step < 18010 && !battle.winner; step++) {
@@ -213,7 +214,7 @@ for (const [id, ratio] of [['cannae', 0.4], ['hastings', 0.5], ['austerlitz', 0.
 }
 
 // Commanding the other army: the rosters swap, the ground and the rules do not.
-for (const [id, ratio] of [['cannae', 0.4], ['hastings', 0.5], ['austerlitz', 0.48]]) {
+for (const [id, ratio] of BATTLES) {
   const usual = new BattleEngine({id, ratio}, 10000), swapped = new BattleEngine({id, ratio, side: 1}, 10000);
   assert.equal(swapped.side, 1);
   for (let i = 0; i < 12; i++) {
@@ -233,7 +234,9 @@ for (const [id, ratio] of [['cannae', 0.4], ['hastings', 0.5], ['austerlitz', 0.
   // Left alone, the opposing commander attacks rather than waiting forever.
   const passive = new BattleEngine({id, ratio, side: 1}, 10000);
   for (let step = 0; step < 18010 && !passive.winner; step++) { passive.update(STEP); if (step % 300 === 0) validate(passive); }
-  assert.equal(passive.resultReason, 'army_routed', `${id}: the opposing army forces a result`);
+  // At Agincourt the English need only stand: a French army that never breaks them loses at dusk.
+  if (id === 'agincourt') { assert.equal(passive.winner, 'enemy'); assert.ok(['army_routed', 'time_limit'].includes(passive.resultReason)); }
+  else assert.equal(passive.resultReason, 'army_routed', `${id}: the opposing army forces a result`);
   assert.ok(passive.formations.filter(f => f.team === 1).some(f => f.kills > 0), `${id}: the opposing army fights`);
   const again = new BattleEngine({id, ratio, side: 1}, 10000);
   advance(again, passive.time);
@@ -246,12 +249,14 @@ assert.equal(new BattleEngine({id: 'cannae', ratio: 0.4, difficulty: 'drill'}, 1
 assert.equal(new BattleEngine({id: 'cannae', ratio: 0.4, difficulty: 'nonsense'}, 10000).difficulty, 'veteran');
 
 // Deployment: before the first step the player may rearrange their army inside a zone.
-for (const [id, ratio] of [['cannae', 0.4], ['hastings', 0.5], ['austerlitz', 0.48]]) {
+for (const [id, ratio] of BATTLES) {
   for (const side of [0, 1]) {
     const battle = new BattleEngine({id, ratio, side}, 10000), zone = battle.deployment;
     assert.ok(battle.deploying, 'a new battle is in deployment');
     assert.ok(zone.x0 < zone.x1 && zone.y0 < zone.y1, 'the zone has an area');
-    const mine = battle.formations.filter(f => f.team === 0), foes = battle.formations.filter(f => f.team === 1);
+    // Reinforcements still on the march are not on the field to be placed.
+    const mine = battle.formations.filter(f => f.team === 0 && !f.away), foes = battle.formations.filter(f => f.team === 1 && !f.away);
+    for (const late of battle.formations.filter(f => f.team === 0 && f.away)) assert.equal(battle.deployProblem([{id: late.id, x: mine[0].x, y: mine[0].y}]), 'zone');
     for (const f of mine) {
       assert.ok(f.x >= zone.x0 && f.x <= zone.x1 && f.y >= zone.y0 && f.y <= zone.y1, `${id}: ${f.name} starts inside the zone`);
       assert.equal(battle.deployProblem([{id: f.id, x: f.x, y: f.y}]), '', `${id}: ${f.name} may stay where it is`);
@@ -305,4 +310,99 @@ for (const [id, ratio] of [['cannae', 0.4], ['hastings', 0.5], ['austerlitz', 0.
   }
 }
 
-console.log('Engine checks passed: exact 100k counts, period weapons, fatigue/rest, volleys/ammo/reload, facing, friendly obstruction, terrain sight, cover/elevation, squares, ford paths, determinism, snapshots, complete battles, either army in command, and deployment.');
+// Reinforcements: the Prussian corps reach Waterloo on a timetable and are inert until then.
+{
+  const battle = new BattleEngine({id: 'waterloo', ratio: 0.46, side: 1}, 10000);
+  const late = battle.formations.filter(f => f.away);
+  assert.equal(late.length, 3); assert.ok(late.every(f => f.team === 0 && f.count > 0));
+  assert.equal(late.map(f => f.arrives).sort((a, b) => a - b).join(), '150,150,215');
+  const start = late.map(f => ({x: f.x, y: f.y, count: f.count})), reserve = late.reduce((n, f) => n + f.count, 0);
+  assert.equal(battle.getStats().friendlyReserve, reserve);
+  assert.equal(battle.getStats().friendlyRouted, 0, 'a corps on the march has not run away');
+  assert.equal(battle.getStats().friendlyActive + reserve, battle.getStats().friendly);
+  battle.charge(late.map(f => f.id)); battle.order(late.map(f => f.id), 900, 600);
+  advance(battle, 149);
+  late.forEach((f, i) => {
+    assert.ok(f.away, `${f.name} is still marching`);
+    assert.equal(f.x, start[i].x); assert.equal(f.y, start[i].y); assert.equal(f.count, start[i].count, 'nothing can hurt a corps that is not on the field');
+    assert.equal(f.kills, 0);
+  });
+  assert.ok(!battle.events.some(e => e.type === 'arrive'));
+  assert.ok(!battle.formations.some(f => f.targetId != null && battle.formations[f.targetId].away), 'nobody targets an absent corps');
+  advance(battle, 1.2);
+  const here = late.filter(f => !f.away);
+  assert.equal(here.length, 2, 'two corps arrive at 2:30');
+  assert.equal(battle.events.filter(e => e.type === 'arrive').length, 2);
+  assert.equal(battle.getStats().friendlyReserve, late.find(f => f.away).count);
+  battle.charge(here.map(f => f.id));
+  advance(battle, 20);
+  assert.ok(here.every(f => f.x < 1720), 'once on the field they take orders and march');
+  advance(battle, 46);
+  assert.ok(late.every(f => !f.away), 'the last corps arrives at 3:35');
+  assert.equal(battle.getStats().friendlyReserve, 0);
+  validate(battle);
+  // From the French side the same corps arrive as enemies and act on their own.
+  const french = new BattleEngine({id: 'waterloo', ratio: 0.46}, 10000);
+  assert.equal(french.getStats().enemyReserve, french.formations.filter(f => f.away).reduce((n, f) => n + f.count, 0));
+  assert.ok(french.formations.filter(f => f.away).every(f => f.team === 1));
+  advance(french, 190);
+  const prussians = french.formations.filter(f => f.arrives === 150);
+  assert.ok(prussians.length === 2 && prussians.every(f => !f.away));
+  assert.ok(prussians.some(f => f.x < 1690), 'the enemy reinforcements advance without orders');
+}
+
+// Later waves wait their turn: the French third line at Agincourt stands until its time or until threatened.
+{
+  const battle = new BattleEngine({id: 'agincourt', ratio: 0.38}, 10000);
+  const foes = battle.formations.filter(f => f.team === 1), third = foes.filter(f => f._after >= 95), first = foes.filter(f => !f._after);
+  assert.ok(third.length >= 3 && first.length >= 2);
+  advance(battle, 40);
+  assert.ok(third.every(f => Math.hypot(f.x - f._homeX, f.y - f._homeY) < 12), 'the later waves have not moved');
+  assert.ok(first.some(f => Math.hypot(f.x - f._homeX, f.y - f._homeY) > 80), 'the first wave is on its way');
+}
+
+// Longbows outrange ordinary bows, and stakes blunt a mounted charge only where they were planted.
+{
+  const battle = new BattleEngine({id: 'agincourt', ratio: 0.38}, 10000);
+  const bows = battle.formations.filter(f => f.weapon === 'longbow');
+  assert.equal(bows.length, 6); assert.ok(bows.every(f => f.stakes && f.team === 0 && /longbowmen/.test(f.label)));
+  const plain = new BattleEngine({id: 'hastings', ratio: 0.5}, 10000).formations.find(f => f.weapon === 'bow');
+  assert.ok(bows[0].range > plain.range && bows[0].maxAmmo > plain.maxAmmo, 'the longbow outranges the short bow and carries more arrows');
+  const charge = (planted) => {
+    const engine = new BattleEngine({id: 'agincourt', ratio: 0.38, side: 1, seed: 42}, 100000);
+    engine._ai = () => {}; engine.fog = null; engine.objective = null; engine.terrain = flatTerrain();
+    engine.formations.forEach(f => { f.count = 0; f.status = 'defeated'; });
+    const horse = engine.formations.find(f => f.team === 0 && f.type === 'cavalry'), bow = engine.formations.find(f => f.team === 1 && f.stakes);
+    for (const f of [horse, bow]) Object.assign(f, {count: 1000, initial: 1000, morale: 100, cohesion: 100, fatigue: 0, status: 'holding', command: 'hold', targetId: null, away: false, _after: 0});
+    Object.assign(bow, {x: 700, y: 570, angle: Math.PI / 2, ammo: 0});
+    Object.assign(horse, {x: 700, y: 800, angle: -Math.PI / 2});
+    bow.stakeX = planted ? bow.x : bow.x + 300; bow.stakeY = bow.y;   // in the second case the stakes are far behind them
+    engine.charge([horse.id], bow.id);
+    advance(engine, 16);
+    return {bow, horse};
+  };
+  const behind = charge(true), open = charge(false);
+  assert.ok(open.horse.kills > 0, 'the charge reaches the archers');
+  assert.ok(behind.bow.count > open.bow.count, 'stakes save archers from a frontal charge');
+  assert.ok(behind.bow.cohesion > open.bow.cohesion, 'and keep their line from being ridden down');
+  assert.equal(behind.bow.staked, true); assert.equal(open.bow.staked, false);
+  // Redeploying before the battle plants the stakes in the new place.
+  const moved = battle.formations.find(f => f.stakes), zone = battle.deployment;
+  let spot = null;
+  for (let y = zone.y1 - 30; !spot && y > zone.y0; y -= 25) for (let x = zone.x0 + 80; !spot && x < zone.x1 - 80; x += 40) {
+    if (Math.hypot(x - moved.x, y - moved.y) > 120 && !battle.deployProblem([{id: moved.id, x, y}])) spot = {x, y};
+  }
+  assert.ok(spot); assert.equal(battle.deploy([{id: moved.id, x: spot.x, y: spot.y}]), '');
+  assert.equal(moved.stakeX, spot.x); assert.equal(moved.stakeY, spot.y);
+  advance(battle, 1); assert.equal(moved.staked, true, 'stakes go where the archers deploy');
+}
+
+// Where one army had to break the other, the clock decides against it.
+for (const [id, ratio, side, expected] of [['agincourt', 0.38, 0, 'friendly'], ['agincourt', 0.38, 1, 'enemy'], ['waterloo', 0.46, 0, 'enemy'], ['waterloo', 0.46, 1, 'friendly']]) {
+  const battle = new BattleEngine({id, ratio, side}, 10000);
+  battle._ai = () => {};
+  battle.time = battle.timeLimit - 1; advance(battle, 1.2);
+  assert.equal(battle.resultReason, 'time_limit'); assert.equal(battle.winner, expected, `${id} side ${side}: the assailant loses at dusk`);
+}
+
+console.log('Engine checks passed: exact 100k counts, period weapons, fatigue/rest, volleys/ammo/reload, facing, friendly obstruction, terrain sight, cover/elevation, squares, ford paths, determinism, snapshots, complete battles, either army in command, deployment, reinforcements, later waves, stakes, and the dusk rule.');

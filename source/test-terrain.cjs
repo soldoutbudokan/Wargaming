@@ -75,4 +75,21 @@ for (const terrain of [cannae, austerlitz]) {
     checked++;
   }
 }
-console.log(`Terrain tests passed: ford detours, unreachable bank, pond avoidance, ridge/forest sight, ${checked} sampled routes.`);
+// The later battlefields: Agincourt's funnel, Waterloo's ridge and farms, the open plain of Gaugamela.
+const agincourt = new Terrain('agincourt'), waterloo = new Terrain('waterloo'), gaugamela = new Terrain('gaugamela');
+assert.equal(agincourt.sample(900, 575).type, 'mud');
+assert(agincourt.sample(900, 575).speed < 0.5, 'The ploughed field is slower than ordinary mud');
+assert(agincourt.sample(900, 575).speed < hastings.sample(820, 700).speed);
+assert.equal(agincourt.sample(310, 600).type, 'forest'); assert.equal(agincourt.sample(1490, 600).type, 'forest');
+assert.equal(agincourt.lineOfSight(900, 300, 900, 900), true, 'The lane between the woods is open');
+assert.equal(agincourt.lineOfSight(100, 600, 700, 600), false, 'The woods hide what is behind them');
+assert(waterloo.sample(900, 420).elevation > 30, 'The Allied ridge is high ground');
+assert.equal(waterloo.sample(520, 640).name, 'Hougoumont'); assert(waterloo.sample(520, 640).cover > 0);
+assert.equal(waterloo.sample(900, 560).name, 'La Haye Sainte');
+assert.equal(gaugamela.sample(900, 600).type, 'plain');
+for (const terrain of [agincourt, waterloo, gaugamela]) {
+  for (let x = 10; x < 1800; x += 30) for (let y = 10; y < 1200; y += 30) assert.equal(terrain.sample(x, y).blocked, false, 'No impassable ground on these fields');
+  const route = terrain.findPath(120, 1100, 1700, 90);
+  assert(route.length > 0); checkPath(terrain, 120, 1100, route); checked++;
+}
+console.log(`Terrain tests passed: ford detours, unreachable bank, pond avoidance, ridge/forest sight, the three later fields, ${checked} sampled routes.`);

@@ -10,9 +10,12 @@
   const MELEE_RATE = 0.0026;
   const PUSH_RATE = 7;
   const clamp = (n, low, high) => Math.max(low, Math.min(high, n));
-  const viable = (f) => f.count > 0 && f.status !== 'routing' && f.status !== 'defeated';
+  // A formation that is `away` has not yet reached the field: it cannot fight, be seen or be ordered.
+  const viable = (f) => f.count > 0 && !f.away && f.status !== 'routing' && f.status !== 'defeated';
   // Still on the field, whether fighting or running.
-  const present = (f) => f.count > 0 && !f.fled && f.status !== 'defeated';
+  const present = (f) => f.count > 0 && !f.away && !f.fled && f.status !== 'defeated';
+  // Archers behind sharpened stakes keep that protection only where they planted them.
+  const planted = (f) => f.stakes && Math.hypot(f.x - f.stakeX, f.y - f.stakeY) < 40;
   const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
   const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
   const angleDistance = (a, b) => Math.abs(wrap(a - b));
@@ -33,6 +36,7 @@
     cannon: {range: 580, ammo: 16, reload: 13, power: 0.14, effect: 'cannon', arc: 0.55},
     musket: {range: 285, ammo: 32, reload: 8, power: 0.024, effect: 'musket', arc: 0.8},
     bow: {range: 315, ammo: 24, reload: 6, power: 0.018, effect: 'arrow', arc: 1.05},
+    longbow: {range: 345, ammo: 34, reload: 4.5, power: 0.032, effect: 'arrow', arc: 1.05},
     sling: {range: 290, ammo: 28, reload: 5.5, power: 0.016, effect: 'arrow', arc: 1.05},
     javelin: {range: 150, ammo: 10, reload: 4.5, power: 0.02, effect: 'arrow', arc: 1.05}
   };
@@ -108,6 +112,68 @@
         ['Northern levy', 'infantry', 'levy', 'light', 1200, 368, {role: 'support', weapon: 'spear'}]
       ]
     ],
+    // Gaugamela: Alexander, outnumbered on an open plain, against Darius.
+    gaugamela: [
+      [
+        ['Companion cavalry', 'cavalry', 'elite', 'heavy', 1290, 800, {shock: true, general: true, role: 'strike', after: 45}],
+        ['Hypaspists', 'infantry', 'elite', 'medium', 1130, 800, {role: 'line'}],
+        ['Phalanx of Coenus', 'infantry', 'veteran', 'heavy', 975, 815, {weapon: 'spear', role: 'line'}],
+        ['Phalanx of Perdiccas', 'infantry', 'veteran', 'heavy', 825, 830, {weapon: 'spear', role: 'line'}],
+        ['Phalanx of Craterus', 'infantry', 'veteran', 'heavy', 675, 845, {weapon: 'spear', role: 'line'}],
+        ['Thessalian cavalry', 'cavalry', 'veteran', 'heavy', 480, 860, {shock: true, role: 'wing'}],
+        ['Agrianian javelins', 'archers', 'veteran', 'light', 1250, 715, {weapon: 'javelin', role: 'screen'}],
+        ['Cretan archers', 'archers', 'veteran', 'light', 900, 745, {weapon: 'bow', role: 'screen'}],
+        ['Greek mercenaries', 'infantry', 'regular', 'medium', 1180, 930, {weapon: 'spear', role: 'support', partner: 1}],
+        ['Allied hoplites', 'infantry', 'regular', 'heavy', 760, 950, {weapon: 'spear', role: 'support', partner: 3}],
+        ['Thracian foot', 'infantry', 'regular', 'light', 520, 950, {role: 'support', partner: 4}],
+        ['Paeonian light horse', 'cavalry', 'regular', 'light', 1430, 860, {weapon: 'javelin', role: 'wing'}]
+      ],
+      [
+        ['Bactrian cavalry', 'cavalry', 'regular', 'medium', 1420, 400, {role: 'wing'}],
+        ['Scythian horse', 'cavalry', 'regular', 'light', 1570, 450, {weapon: 'javelin', role: 'wing'}],
+        ['Scythed chariots', 'cavalry', 'levy', 'light', 1000, 520, {shock: true, role: 'wing', size: 0.45}],
+        ['Persian Immortals', 'infantry', 'regular', 'medium', 1010, 400, {role: 'guard'}],
+        ['Greek hoplites of Darius', 'infantry', 'veteran', 'heavy', 850, 400, {weapon: 'spear', role: 'guard'}],
+        ['Royal kinsmen', 'cavalry', 'elite', 'heavy', 930, 300, {general: true, role: 'wall'}],
+        ['Babylonian levy', 'infantry', 'levy', 'light', 660, 400, {role: 'line', after: 35, size: 1.2}],
+        ['Median levy', 'infantry', 'levy', 'light', 1200, 400, {role: 'line', after: 35, size: 1.2}],
+        ['Indian and Carian foot', 'infantry', 'levy', 'medium', 760, 300, {role: 'line', after: 60}],
+        ['Armenian cavalry', 'cavalry', 'levy', 'medium', 430, 420, {role: 'wing'}],
+        ['Cappadocian cavalry', 'cavalry', 'levy', 'medium', 280, 470, {role: 'wing'}],
+        ['Mardian archers', 'archers', 'regular', 'light', 930, 480, {weapon: 'bow', role: 'screen'}]
+      ]
+    ],
+    // Agincourt: Henry V's archers and men-at-arms in a muddy funnel between two woods.
+    agincourt: [
+      [
+        ['Camoys’ men-at-arms', 'infantry', 'elite', 'heavy', 760, 790, {role: 'wall'}],
+        ['King Henry’s battle', 'infantry', 'elite', 'heavy', 900, 790, {general: true, role: 'wall'}],
+        ['York’s men-at-arms', 'infantry', 'elite', 'heavy', 1040, 790, {role: 'wall'}],
+        ['Left-wing longbows', 'archers', 'veteran', 'light', 610, 760, {weapon: 'longbow', role: 'volley', stakes: true, size: 1.3}],
+        ['Right-wing longbows', 'archers', 'veteran', 'light', 1190, 760, {weapon: 'longbow', role: 'volley', stakes: true, size: 1.3}],
+        ['Erpingham’s archers', 'archers', 'elite', 'light', 830, 720, {weapon: 'longbow', role: 'volley', stakes: true}],
+        ['Welsh archers', 'archers', 'veteran', 'light', 970, 720, {weapon: 'longbow', role: 'volley', stakes: true}],
+        ['Cheshire archers', 'archers', 'veteran', 'light', 480, 705, {weapon: 'longbow', role: 'volley', stakes: true}],
+        ['Lancashire archers', 'archers', 'veteran', 'light', 1320, 705, {weapon: 'longbow', role: 'volley', stakes: true}],
+        ['Household knights', 'cavalry', 'veteran', 'heavy', 900, 905, {shock: true, role: 'support', partner: 1, size: 0.5}],
+        ['Gascon men-at-arms', 'infantry', 'regular', 'heavy', 760, 880, {role: 'support', partner: 0, size: 0.7}],
+        ['Baggage guard', 'infantry', 'levy', 'light', 1040, 880, {role: 'support', partner: 2, size: 0.6}]
+      ],
+      [
+        ['Knights of Vendôme', 'cavalry', 'veteran', 'heavy', 650, 430, {shock: true, role: 'wing', size: 0.7}],
+        ['Knights of Brabant', 'cavalry', 'veteran', 'heavy', 1150, 430, {shock: true, role: 'wing', size: 0.7}],
+        ['The Constable’s battle', 'infantry', 'veteran', 'heavy', 900, 400, {general: true, role: 'line', after: 14}],
+        ['Bourbon’s men-at-arms', 'infantry', 'veteran', 'heavy', 750, 400, {role: 'line', after: 14}],
+        ['Orléans’ men-at-arms', 'infantry', 'veteran', 'heavy', 1050, 400, {role: 'line', after: 14}],
+        ['Genoese crossbowmen', 'archers', 'regular', 'medium', 820, 320, {role: 'screen', after: 14}],
+        ['French archers', 'archers', 'levy', 'light', 980, 320, {role: 'screen', after: 14}],
+        ['Alençon’s battle', 'infantry', 'regular', 'heavy', 830, 240, {role: 'line', after: 95}],
+        ['Bar’s battle', 'infantry', 'regular', 'heavy', 980, 240, {role: 'line', after: 95}],
+        ['Men-at-arms of Nevers', 'infantry', 'regular', 'heavy', 680, 240, {role: 'line', after: 95}],
+        ['Rearguard horse', 'cavalry', 'levy', 'medium', 1130, 160, {role: 'wing', after: 190}],
+        ['Rearguard levy', 'infantry', 'levy', 'medium', 900, 150, {role: 'line', after: 190}]
+      ]
+    ],
     austerlitz: [
       [
         ['Light cavalry', 'cavalry', 'regular', 'light', 225, 925, {role: 'left'}],
@@ -137,14 +203,53 @@
         ['Allied artillery', 'artillery', 'regular', 'light', 930, 560, {role: 'guns'}],
         ['Guard cavalry', 'cavalry', 'elite', 'heavy', 1070, 235, {role: 'guard', shock: true}]
       ]
+    ],
+    // Waterloo: Napoleon must break Wellington's ridge before the Prussians arrive from the east.
+    waterloo: [
+      [
+        ['Reille’s corps', 'infantry', 'regular', 'medium', 560, 810, {role: 'line', after: 18}],
+        ['D’Erlon’s first division', 'infantry', 'regular', 'medium', 1010, 830, {role: 'line', after: 18}],
+        ['D’Erlon’s second division', 'infantry', 'regular', 'medium', 1170, 830, {role: 'line', after: 18}],
+        ['Lobau’s corps', 'infantry', 'regular', 'medium', 1340, 900, {role: 'guard'}],
+        ['Milhaud’s cuirassiers', 'cavalry', 'veteran', 'heavy', 760, 940, {shock: true, role: 'wing', after: 60}],
+        ['Kellermann’s cuirassiers', 'cavalry', 'veteran', 'heavy', 1040, 940, {shock: true, role: 'wing', after: 60}],
+        ['Grand battery', 'artillery', 'veteran', 'light', 960, 770, {role: 'guns'}],
+        ['Guard artillery', 'artillery', 'veteran', 'light', 790, 790, {role: 'guns'}],
+        ['Old Guard', 'infantry', 'elite', 'heavy', 900, 1045, {general: true, role: 'line', after: 120}],
+        ['Middle Guard', 'infantry', 'elite', 'medium', 1050, 1045, {role: 'line', after: 100}],
+        ['Young Guard', 'infantry', 'veteran', 'medium', 1250, 1020, {role: 'guard'}],
+        ['Lancers of the Guard', 'cavalry', 'veteran', 'medium', 400, 910, {role: 'wing', after: 45}]
+      ],
+      [
+        ['Foot Guards at Hougoumont', 'infantry', 'elite', 'medium', 520, 600, {role: 'wall', size: 0.7}],
+        ['King’s German Legion', 'infantry', 'veteran', 'medium', 905, 548, {role: 'wall', size: 0.5}],
+        ['Picton’s division', 'infantry', 'veteran', 'medium', 1130, 440, {role: 'guard'}],
+        ['Alten’s division', 'infantry', 'regular', 'medium', 760, 440, {role: 'guard'}],
+        ['Dutch-Belgian division', 'infantry', 'levy', 'medium', 1300, 450, {role: 'guard'}],
+        ['Wellington’s reserve', 'infantry', 'elite', 'medium', 900, 330, {general: true, role: 'guard'}],
+        ['Pirch’s Prussian corps', 'infantry', 'regular', 'medium', 1735, 640, {role: 'line', arrives: 215, angle: Math.PI}],
+        ['Household Brigade', 'cavalry', 'veteran', 'heavy', 820, 330, {shock: true, role: 'guard'}],
+        ['Union Brigade', 'cavalry', 'veteran', 'heavy', 1080, 330, {shock: true, role: 'guard'}],
+        ['Allied artillery', 'artillery', 'veteran', 'light', 960, 470, {role: 'guns'}],
+        ['Bülow’s Prussian corps', 'infantry', 'regular', 'medium', 1735, 880, {role: 'line', arrives: 150, angle: Math.PI, size: 1.3}],
+        ['Prussian cavalry', 'cavalry', 'regular', 'medium', 1735, 760, {role: 'wing', arrives: 150, angle: Math.PI}]
+      ]
     ]
   };
+
+  const ERA = {cannae: 'ancient', gaugamela: 'ancient', hastings: 'medieval', agincourt: 'medieval', austerlitz: 'gunpowder', waterloo: 'gunpowder'};
+  // Armies that stand to receive an attack ('wall', 'guard' and 'volley' roles), keyed by
+  // battle and army, with the time at which they give up waiting and attack.
+  const SALLY = {'agincourt:0': 75, 'waterloo:1': 235, 'gaugamela:1': 130};
+  // Battles one army has to win by attacking, by roster order: if the day ends undecided, the other holds the field.
+  const ASSAILANT = {agincourt: 1, waterloo: 0};
 
   // Ground worth fighting for. Taking it shakes the side that held it. `holder`
   // names the army in ROSTERS order, whichever of them the player commands.
   const OBJECTIVES = {
     hastings: {name: 'Senlac ridge', x: 900, y: 440, r: 210, holder: 1},
-    austerlitz: {name: 'Pratzen Heights', x: 950, y: 520, r: 200, holder: 1}
+    austerlitz: {name: 'Pratzen Heights', x: 950, y: 520, r: 200, holder: 1},
+    waterloo: {name: 'Mont-Saint-Jean ridge', x: 900, y: 420, r: 210, holder: 1}
   };
 
   function hashString(value) {
@@ -160,7 +265,7 @@
     const noun = type === 'artillery' ? 'artillery' :
       type === 'cavalry' ? (weapon === 'javelin' ? 'skirmish cavalry' : 'cavalry') :
         weapon === 'musket' ? (armour === 'light' ? 'light infantry' : 'line infantry') :
-          weapon === 'bow' ? 'archers' : weapon === 'sling' ? 'slingers' : weapon === 'javelin' ? 'skirmishers' :
+          weapon === 'bow' ? 'archers' : weapon === 'longbow' ? 'longbowmen' : weapon === 'sling' ? 'slingers' : weapon === 'javelin' ? 'skirmishers' :
             weapon === 'spear' ? 'spearmen' : 'infantry';
     const weight = type === 'artillery' || type === 'archers' || weapon === 'musket' || armour === 'medium' ? '' : armour + ' ';
     return QUALITY[quality].label + ' ' + weight + noun;
@@ -268,9 +373,10 @@
             const spawn = this._nearestGround(x, y);
             x = spawn.x; y = spawn.y;
           }
+          const era = ERA[rosterId];
           const weapon = options.weapon || (type === 'artillery' ? 'cannon' :
-            this.scenarioId === 'austerlitz' && type !== 'cavalry' ? 'musket' :
-              type === 'archers' ? (this.scenarioId === 'cannae' ? 'sling' : 'bow') : type === 'cavalry' ? 'lance' : 'sword');
+            era === 'gunpowder' && type !== 'cavalry' ? 'musket' :
+              type === 'archers' ? (era === 'ancient' ? 'sling' : 'bow') : type === 'cavalry' ? 'lance' : 'sword');
           const profile = WEAPONS[weapon] || {range: 0, ammo: 0, reload: 0};
           const scale = clamp(Math.sqrt(options.size || 1), 0.82, 1.18);
           const baseWidth = (type === 'cavalry' ? 124 : 142) * scale;
@@ -300,6 +406,11 @@
             combatTargetId: null,
             engaged: false, flanked: 0, foeAngle: null,
             fled: false, rallied: false,
+            // Reinforcements: off the field until `arrives` seconds have passed.
+            away: options.arrives > 0, arrives: options.arrives > 0 ? options.arrives : 0,
+            // Stakes stay where they were planted; `staked` says whether the formation still stands behind them.
+            stakes: !!options.stakes, staked: !!options.stakes, stakeX: x, stakeY: y, stakeAngle: angle,
+            _after: options.after > 0 ? options.after : 0,
             _lossFraction: 0,
             _killFraction: 0,
             _path: [], _pathClock: 0, _plannedX: NaN, _plannedY: NaN,
@@ -331,8 +442,8 @@
     // the army's starting area with room behind it and to the sides, kept
     // clear of the opposing line.
     _deploymentZone() {
-      const mine = this.formations.filter(f => f.team === 0 && f.count > 0);
-      const foes = this.formations.filter(f => f.team === 1 && f.count > 0);
+      const mine = this.formations.filter(f => f.team === 0 && f.count > 0 && !f.away);
+      const foes = this.formations.filter(f => f.team === 1 && f.count > 0 && !f.away);
       if (!mine.length) return null;
       const south = this._south[0];
       const ys = mine.map(f => f.y), xs = mine.map(f => f.x);
@@ -353,7 +464,7 @@
       const zone = this.deployment, moved = new Map();
       for (const p of placements || []) {
         const f = this.formations[p.id];
-        if (!f || f.team !== 0 || !(f.count > 0) || !Number.isFinite(p.x) || !Number.isFinite(p.y)) return 'zone';
+        if (!f || f.team !== 0 || !(f.count > 0) || f.away || !Number.isFinite(p.x) || !Number.isFinite(p.y)) return 'zone';
         if (p.x < zone.x0 || p.x > zone.x1 || p.y < zone.y0 || p.y > zone.y1) return 'zone';
         if (this.terrain.sample(p.x, p.y).blocked) return 'water';
         moved.set(f.id, {...f, x: p.x, y: p.y, angle: Number.isFinite(p.angle) ? p.angle : f.angle});
@@ -361,7 +472,7 @@
       // Formations that start side by side may stay that way, but no move may close a gap further.
       for (const a of moved.values()) {
         for (const other of this.formations) {
-          if (other.id === a.id || other.team !== 0 || !(other.count > 0)) continue;
+          if (other.id === a.id || other.team !== 0 || !(other.count > 0) || other.away) continue;
           const gap = separation(box(a), box(moved.get(other.id) || other)).gap;
           if (gap < 2 && gap < separation(box(this.formations[a.id]), box(other)).gap - .01) return 'overlap';
         }
@@ -380,6 +491,7 @@
         f.targetX = f.x; f.targetY = f.y; f.targetId = null; f.command = 'hold';
         f._orders = []; f._path = []; f._faceAngle = NaN; f._plannedX = NaN; f._plannedY = NaN; f._chase = false;
         f._homeX = f.x; f._homeY = f.y; f._homeAngle = f.angle;
+        f.stakeX = f.x; f.stakeY = f.y; f.stakeAngle = f.angle;
         this._sampleFormation(f);
       }
       return '';
@@ -461,7 +573,7 @@
       const dx = target.x - f.x, dy = target.y - f.y;
       const lengthSquared = dx * dx + dy * dy;
       if (!lengthSquared) return false;
-      const arcing = f.weapon === 'bow' || f.weapon === 'sling' || f.weapon === 'javelin';
+      const arcing = !!WEAPONS[f.weapon] && WEAPONS[f.weapon].effect === 'arrow';
       for (const ally of this.formations) {
         if (ally === f || ally.team !== f.team || !viable(ally)) continue;
         const projection = ((ally.x - f.x) * dx + (ally.y - f.y) * dy) / lengthSquared;
@@ -759,7 +871,7 @@
           const ahead = (f.x - e.x) * cos + (f.y - e.y) * sin;
           const across = -(f.x - e.x) * sin + (f.y - e.y) * cos;
           if (e.stance === 'square') s += 520;
-          if (e.weapon === 'spear' || e.stance === 'shieldwall') s += 50;
+          if (e.weapon === 'spear' || e.stance === 'shieldwall' || planted(e)) s += 50;
           s += e.engaged ? -110 : 70;
           if (ahead > -12) {
             // In front of formed infantry: look for an open end to ride around.
@@ -884,10 +996,15 @@
       }
       if (!mine.length || !foes.length) return;
       let front = 0, lines = 0;
-      for (const f of mine) if (f._role === 'line' && !f.engaged) { front += f.y; lines++; }
+      // The line dresses on the formations already advancing, not on waves still waiting their turn.
+      for (const f of mine) if (f._role === 'line' && !f.engaged && !(f._after > this.time)) { front += f.y; lines++; }
       front = lines > 1 ? front / lines : NaN;
       const plan = this._plan;
       const pinned = mine.some(f => f.engaged && f.type === 'infantry');
+      // An army that stands to receive comes out once the hour is late or the attacker is spent.
+      let foeStrength = 0;
+      for (const f of foes) foeStrength += f.count;
+      const sally = SALLY[plan] != null && (this.time > SALLY[plan] || foeStrength < this._startStrength[0] * 0.45);
 
       if (plan === 'hastings:1') {
         // A reserve steps into any gap torn in the shield wall.
@@ -918,6 +1035,7 @@
       }
 
       for (const f of mine) {
+        if (f._after > this.time && foes.some(e => distance(f, e) < 270)) f._after = 0;
         if (f.weapon === 'musket' && f.type === 'infantry') this._aiSquare(f, foes);
         if (f._evade > this.time) continue;
         const role = f._role;
@@ -976,8 +1094,12 @@
             else if (f.type === 'cavalry') this._aiHunt(f, foes, near);
             else this._aiAdvance(f, foes, NaN, near);
           } else this._aiHold(f, f._homeAngle);
-        } else if (role === 'support') this._aiSupport(f, foes);
-        else if (role === 'screen' || (!role && f.type === 'archers')) this._aiSkirmish(f, foes, mine);
+        } else if (f._after > this.time && !foes.some(e => distance(f, e) < 270)) this._aiHold(f, f._homeAngle);   // a later wave, still waiting
+        else if (role === 'wall') this._aiGuard(f, foes, everyone, {wall: true, leash: 330});   // never leaves its post
+        else if (role === 'guard' && !sally) this._aiGuard(f, foes, everyone, {react: f.type === 'cavalry' ? 240 : 190, leash: 300});
+        else if (role === 'volley' && !sally) this._aiHold(f, f._homeAngle);
+        else if (role === 'support') this._aiSupport(f, foes);
+        else if (role === 'screen' || role === 'volley' || (!role && f.type === 'archers')) this._aiSkirmish(f, foes, mine);
         else if (f.type === 'cavalry') this._aiHunt(f, foes);
         else if (f.type === 'artillery') this._aiHold(f, f._homeAngle);
         else this._aiAdvance(f, foes, front);
@@ -1206,7 +1328,10 @@
               if (!square && !flank && t.type === 'infantry' && t.cohesion > 45) {
                 power *= t.weapon === 'spear' || t.stance === 'shieldwall' ? 0.55 : 0.75;
               }
-              if (f.momentum > 0.3 && !square) {
+              // Planted stakes do the same for archers who have not left them.
+              const staked = !flank && planted(t);
+              if (staked) power *= 0.45;
+              if (f.momentum > 0.3 && !square && !staked) {
                 pressure[t.id] += dt * f.momentum * 0.85 * share;
                 disruption[t.id] += dt * f.momentum * 1.5 * share;
               }
@@ -1414,11 +1539,17 @@
         for (const f of this.formations) if (viable(f)) this._startStrength[f.team] += f.count;
       }
       this.time += dt;
+      for (const f of this.formations) {
+        if (!f.away || this.time < f.arrives) continue;
+        f.away = false;
+        if (f.count > 0) { this._startStrength[f.team] += f.count; this._sampleFormation(f); this._event('arrive', f); }
+      }
       this.effects = this.effects.filter(effect => this.time - effect.time < effect.life);
       this._aiClock -= dt;
       if (this._aiClock <= 0) { this._ai(); this._aiClock = this._aiInterval; }
       for (const f of this.formations) this._move(f, dt);
       this._separate(dt);
+      for (const f of this.formations) if (f.stakes) f.staked = planted(f);
       this._findContacts();
       this._fight(dt);
       this._resolve(dt);
@@ -1431,6 +1562,9 @@
         if (this.objective) strength[this.objective.holder] *= 1.25;
         const difference = Math.abs(strength[0] - strength[1]);
         this.winner = difference < Math.max(strength[0], strength[1]) * 0.03 ? 'draw' : strength[0] > strength[1] ? 'friendly' : 'enemy';
+        // An army that had to break the other and did not has lost the day.
+        const assailant = ASSAILANT[this.scenarioId];
+        if (assailant != null) this.winner = (assailant ^ this.side) === 0 ? 'enemy' : 'friendly';
         this.resultReason = 'time_limit';
       }
     }
@@ -1451,12 +1585,14 @@
       const routed = [0, 0];
       const fatigue = [0, 0];
       const cohesion = [0, 0];
+      const reserve = [0, 0];
       for (const f of this.formations) {
         counts[f.team] += f.count;
         morale[f.team] += f.count * f.morale;
         fatigue[f.team] += f.count * f.fatigue;
         cohesion[f.team] += f.count * f.cohesion;
         if (viable(f)) active[f.team] += f.count;
+        else if (f.away) reserve[f.team] += f.count;
         else routed[f.team] += f.count;
       }
       return {
@@ -1470,6 +1606,7 @@
         enemyCohesion: counts[1] ? cohesion[1] / counts[1] : 0,
         friendlyActive: active[0], enemyActive: active[1],
         friendlyRouted: routed[0], enemyRouted: routed[1],
+        friendlyReserve: reserve[0], enemyReserve: reserve[1],
         friendlyCollapsed: this.collapsed[0], enemyCollapsed: this.collapsed[1],
         fog: this.fog ? 1 - smooth((this.time - this.fog.until * 0.45) / (this.fog.until * 0.55)) : 0,
         objective: this.objective ? {...this.objective} : null,

@@ -48,8 +48,9 @@
   let zoomPending = 1, zoomX = 0, zoomY = 0, panX = 0, panY = 0;
   const groups = new Map();
   const cardNodes = new Map();
-  const isViable = f => !!f && f.count > 0 && !['routing', 'defeated'].includes(f.status);
-  const isPresent = f => !!f && f.count > 0 && !f.fled && f.status !== 'defeated';
+  // A formation that is `away` has not reached the field yet.
+  const isViable = f => !!f && f.count > 0 && !f.away && !['routing', 'defeated'].includes(f.status);
+  const isPresent = f => !!f && f.count > 0 && !f.away && !f.fled && f.status !== 'defeated';
   const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 
   function currentFormations() {
@@ -114,6 +115,10 @@
       else if (e.type === 'general') feed(ours ? `${e.name} has broken. Your army loses heart.` : `${e.name} has broken. The ${scenario.enemy} army wavers.`, ours ? 'bad' : 'key');
       else if (e.type === 'rally') feed(ours ? `${e.name} has rallied.` : `${scenario.enemy}: ${e.name} has rallied.`, ours ? 'good' : 'bad');
       else if (e.type === 'collapse') feed(ours ? 'Your army is collapsing.' : `The ${scenario.enemy} army is collapsing. Press them.`, ours ? 'bad' : 'key');
+      else if (e.type === 'arrive') {
+        feed(ours ? `${e.name} has reached the field. Give it orders.` : `${scenario.enemy}: ${e.name} has reached the field.`, ours ? 'good' : 'bad');
+        if (ours) toast(`${e.name} has arrived. Select it and give it orders.`);
+      }
       else if (e.type === 'objective') feed(ours ? `${e.name} is yours. The enemy is shaken.` : `${e.name} is lost.`, ours ? 'key' : 'bad');
     }
     if (events.length) lastEvent = events[events.length - 1];
@@ -128,6 +133,7 @@
       button.querySelector('.unit-name').textContent = f.name;
       button.addEventListener('click', event => {
         if (replayMode) return;
+        if (f.away) { toast(`${f.name} reaches the field at ${clock(f.arrives)}.`); return; }
         if (!isViable(f)) { toast('This formation has left the fight.'); return; }
         selectIds([f.id], event.shiftKey || event.metaKey || event.ctrlKey);
       });
@@ -389,7 +395,7 @@
     $('result-kicker').textContent = won ? 'THE FIELD IS WON' : engine.winner === 'draw' ? 'NEITHER SIDE GIVES WAY' : 'THE FIELD FALLS SILENT';
     $('result-title').textContent = engine.winner === 'draw' ? 'A hard-fought draw' : !won ? 'Your army retreats.'
       : ourShare < .12 ? 'A decisive victory.' : ourShare > theirShare ? 'A costly victory.' : 'The field is yours.';
-    $('result-description').textContent = `${stats.resultReason === 'time_limit' ? 'Time limit reached; remaining strength and held ground decide the field. ' : ''}${clock(engine.time)} on the field. ${format(stats.friendly)} of your ${format(stats.friendlyInitial)} soldiers survived, including those who retreated.`;
+    $('result-description').textContent = `${stats.resultReason !== 'time_limit' ? '' : ['agincourt', 'waterloo'].includes(scenario.id) ? (won ? 'The day ended with your line unbroken. ' : 'The day ended and their line still stood. ') : 'Time limit reached; remaining strength and held ground decide the field. '}${clock(engine.time)} on the field. ${format(stats.friendly)} of your ${format(stats.friendlyInitial)} soldiers survived, including those who retreated.`;
     const mine = engine.formations.filter(f => f.team === 0), foes = engine.formations.filter(f => f.team === 1);
     const best = mine.reduce((a, b) => (b.kills || 0) > (a.kills || 0) ? b : a, mine[0]);
     const broken = list => list.filter(f => !isViable(f)).length;
@@ -443,14 +449,14 @@
     for (const f of formations.filter(f => f.team === 0)) {
       const card = cardNodes.get(f.id), chosen = selected.has(f.id) && !replayMode, fighting = isViable(f);
       card.classList.toggle('selected', chosen);
-      card.classList.toggle('routing', f.status === 'routing'); card.classList.toggle('defeated', f.status === 'defeated');
+      card.classList.toggle('routing', f.status === 'routing'); card.classList.toggle('defeated', f.status === 'defeated'); card.classList.toggle('away', !!f.away);
       card.classList.toggle('engaged', fighting && !!f.engaged); card.classList.toggle('flanked', fighting && !!f.flanked);
       card.classList.toggle('shaken', f.morale < 55 && f.morale >= 32); card.classList.toggle('wavering', f.morale < 32);
       card.setAttribute('aria-pressed', String(chosen));
       card.setAttribute('aria-label', `${f.name}, ${format(f.count)} soldiers, ${f.status}, morale ${Math.round(f.morale)} percent`);
       card.title = `${f.name} · ${f.label || unitRole(f)}\nMorale ${Math.round(f.morale)}% · Cohesion ${Math.round(f.cohesion ?? 100)}% · Fatigue ${Math.round(f.fatigue || 0)}%\n${f.status} · ${f.terrain || 'Open ground'}\nShift-click to add to selection`;
       card.querySelector('.unit-count').textContent = format(f.count);
-      card.querySelector('.unit-status').textContent = f.status === 'defeated' ? (f.fled ? 'Fled' : 'Destroyed')
+      card.querySelector('.unit-status').textContent = f.away ? `Arrives ${clock(f.arrives)}` : f.status === 'defeated' ? (f.fled ? 'Fled' : 'Destroyed')
         : fighting && f.flanked ? (f.flanked > 1 ? 'Attacked in rear' : 'Flanked') : fighting && f.engaged ? 'Fighting' : f.status === 'holding' ? (f.label || unitRole(f)) : f.status;
       card.querySelector('.strength-track span').style.width = `${Math.max(0, Math.min(100, 100 * f.count / Math.max(1, f.initial)))}%`;
       card.querySelector('.morale-track span').style.width = `${Math.max(0, Math.min(100, f.morale))}%`;
@@ -497,6 +503,8 @@
       : fatigue > 60 ? 'Tired troops lose speed and fighting strength. Hold away from combat to recover.'
       : cohesion < 55 ? 'Ranks are disordered. Give this formation time to regroup.'
       : ranged.length && ranged.every(f => f.ammo <= 0) ? 'Ammunition is spent. Protect this formation or use it in close combat.'
+      : formations.some(f => f.stakes && !f.staked) ? 'These archers have left their stakes and cavalry can ride them down. March back to the stakes to stand behind them again.'
+      : formations.some(f => f.staked) ? 'Planted stakes stop a cavalry charge from the front. They stay behind if this formation moves.'
       : formations.some(f => f.stance === 'shieldwall') ? 'Shields locked: strong to the front and against arrows, but slow. The flanks stay exposed.'
       : formations.some(f => f.terrainType === 'forest') ? 'Woodland provides cover, but slows movement and disrupts cavalry.'
       : formations.some(f => f.type === 'artillery') ? 'Guns need a clear firing lane. Protect their crews from cavalry.'

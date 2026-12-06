@@ -194,6 +194,8 @@ select option { background: var(--panel-2); color: var(--ink); }
 .unit-card.routing { opacity: .62; }
 .unit-card.routing .unit-status { color: var(--bad); }
 .unit-card.defeated { opacity: .32; }
+.unit-card.away { opacity: .5; border-style: dashed; }
+.unit-card.away .unit-status { color: var(--gold); }
 .unit-card.general .unit-name::before { content: "★ "; color: var(--gold); }
 .unit-card .group-tag { position: absolute; top: -5px; right: -4px; min-width: 15px; height: 15px; padding: 0 3px; border-radius: 4px; background: var(--gold); color: var(--gold-ink); font: 700 10px/15px var(--sans); text-align: center; }
 .detail-panel { border-left: 1px solid var(--line); padding-left: 12px; min-width: 0; }
@@ -247,6 +249,9 @@ dialog a { color: var(--gold); }
 .scenario-art { display: grid; place-items: center; height: 84px; background: linear-gradient(135deg, #3a4630, #252b22); font: 40px var(--serif); color: rgba(217, 182, 98, .75); }
 .scenario-card:nth-child(2) .scenario-art { background: linear-gradient(135deg, #36502f, #1f2a22); }
 .scenario-card:nth-child(3) .scenario-art { background: linear-gradient(135deg, #4a5560, #23282e); }
+.scenario-card:nth-child(4) .scenario-art { background: linear-gradient(135deg, #6a4a2a, #2a2018); }
+.scenario-card:nth-child(5) .scenario-art { background: linear-gradient(135deg, #4a4a2c, #23221a); }
+.scenario-card:nth-child(6) .scenario-art { background: linear-gradient(135deg, #2f4a5a, #1c262c); }
 .scenario-copy { padding: 11px 12px 12px; display: flex; flex-direction: column; gap: 3px; }
 .scenario-copy small { font: 600 9.5px var(--sans); letter-spacing: .12em; color: var(--muted); }
 .scenario-copy h3 { margin: 0; font-size: 22px; }
@@ -412,7 +417,7 @@ dialog a { color: var(--gold); }
       </div>
     </section>
   </main>
-  <dialog id="scenario-dialog"><div class="dialog-top"><span class="eyebrow">THE HISTORICAL ATLAS</span><button class="dialog-close" aria-label="Close battle selector">×</button></div><h2>Choose your battlefield.</h2><p class="dialog-intro">Three turning points. A different outcome is in your hands.</p><div class="scenario-list" id="scenario-list"></div><p class="fine-print">Scenarios use scaled armies and simplified terrain. They are playable interpretations, not exact historical reconstructions. Choosing a battle starts a fresh recording.</p></dialog>
+  <dialog id="scenario-dialog"><div class="dialog-top"><span class="eyebrow">THE HISTORICAL ATLAS</span><button class="dialog-close" aria-label="Close battle selector">×</button></div><h2>Choose your battlefield.</h2><p class="dialog-intro">Six turning points, from either side of the field. A different outcome is in your hands.</p><div class="scenario-list" id="scenario-list"></div><p class="fine-print">Scenarios use scaled armies and simplified terrain. They are playable interpretations, not exact historical reconstructions. Choosing a battle starts a fresh recording.</p></dialog>
   <dialog id="guide-dialog"><div class="dialog-top"><span class="eyebrow">THE FIELD GUIDE</span><button class="dialog-close" aria-label="Close field guide">×</button></div><h2>Less to learn.<br>More to command.</h2><p class="dialog-intro">You command one army. Break the other side's will to fight before yours gives way.</p><div class="guide-grid"><article><b>01</b><h3>Select your soldiers</h3><p>Click a formation or its card. Drag a box to select several. Double-click to take every formation of that kind. Ctrl+1–9 saves a group; 1–9 recalls it. Before the battle begins, drag a formation inside the marked zone to place it, or drag from it with the right button to turn it.</p></article><article><b>02</b><h3>Give clear orders</h3><p>Right-click (or click) open ground to move and an enemy to attack. Drag with the right button to choose which way the line will face. Hold Shift to queue one order after another.</p></article><article><b>03</b><h3>Win the flanks</h3><p>Formations fight to their front. A blow from the side hurts; one from the rear breaks them. Pin the enemy with infantry, then bring cavalry round. Horses will not break steady spearmen or a shield wall head-on.</p></article><article><b>04</b><h3>Break their will</h3><p>Routed troops run. Ride them down or they may rally. Losing a general shakes an army, and one that has lost two-thirds of its strength collapses. Some fields have ground worth holding.</p></article></div><div class="shortcut-grid"><span><kbd>Space</kbd> Pause</span><span><kbd>A</kbd> Select all</span><span><kbd>H</kbd> Hold position</span><span><kbd>C</kbd> Charge</span><span><kbd>Esc</kbd> Deselect</span><span><kbd>Shift</kbd> Queue order</span><span><kbd>1–9</kbd> Groups</span><span><kbd>M</kbd> Sound</span><span><kbd>Scroll</kbd> Zoom</span><span><kbd>↑ ↓ ← →</kbd> Pan</span></div><p class="fine-print">Pan with the middle mouse button, Alt-drag, the arrow keys or the small map. Touch: tap to select and command; drag to pan, pinch to zoom. You can give orders while paused. Replay records your battle and lets you scrub through it. Up to 100,000 individual soldiers are drawn; combat and movement are calculated by formation. After ten simulated minutes, remaining strength and any held objective decide the result.</p><div class="dialog-actions"><button class="primary dialog-close">Back to the field</button><button id="guide-coach" class="secondary">Play the guided battle</button></div></dialog>
   <dialog id="history-dialog"><div class="dialog-top"><span class="eyebrow">BATTLE NOTES</span><button class="dialog-close" aria-label="Close battle notes">×</button></div><h2 id="notes-title">Cannae</h2><p id="notes-date" class="dialog-intro"></p><p id="notes-context" class="notes-body"></p><h3>The tactical idea</h3><p id="notes-tactic" class="notes-body"></p><p class="fine-print">The setup takes inspiration from the historical battle. Army sizes, positions, terrain, combat rates, and unit types are adjusted for this prototype.</p><a id="notes-source" target="_blank" rel="noopener">Historical source ↗</a></dialog>
   <script>
@@ -470,6 +475,60 @@ window.BATTLES = [
       briefing: 'Your columns are marching on the French right. Break it before the fog lifts, but do not strip the Pratzen Heights: Napoleon is waiting to strike your center. Keep the Guard close.',
       objective: 'Break the French army. You hold the Pratzen Heights; losing them shakes your whole army. Morning fog shortens every musket and gun.',
       tactic: 'The Allied plan sent most of the army against the French right and left the center thin. French troops came out of the fog onto the Pratzen Heights and cut the army in two. Press the attack on the right, but keep enough on the heights to hold them.'
+    }
+  },
+  {
+    id: 'gaugamela', name: 'Gaugamela', era: '331 BCE · ANCIENT WORLD', date: '1 October 331 BCE',
+    location: 'Near Mosul, northern Iraq', commander: 'Alexander of Macedon', friendly: 'Macedon', enemy: 'Persia', ratio: 0.44,
+    war: 'THE WARS OF ALEXANDER', mapTitle: 'The plain of Gaugamela', motif: 'IV',
+    summary: 'An open plain. A charge at a king.',
+    briefing: 'You are outnumbered on open ground and both flanks hang in the air. Hold with the phalanx, keep the second line ready to face outward, and send the Companions at Darius when a gap opens.',
+    objective: 'Break the Persian army. Darius rides with the Royal kinsmen behind the center: rout them and Persia wavers.',
+    history: 'Darius chose a wide plain for his cavalry and chariots. Alexander drew the Persian wings outward, then charged the gap toward Darius.',
+    context: 'Darius III gathered a large army on a plain cleared for cavalry and scythed chariots. Alexander advanced at an angle toward his right, pulling Persian horsemen after him. When the Persian line thinned, he turned the Companion cavalry and the nearest infantry against the center, and Darius fled.',
+    tactic: 'Alexander kept a second line behind his phalanx so the army could face an attack from any side. The decisive blow was a cavalry wedge aimed at the Persian king, not at the mass of his army. Let the Persian horse come to you, guard both flanks, and strike the general.',
+    source: 'https://www.britannica.com/event/Battle-of-Gaugamela', sourceName: 'Encyclopaedia Britannica',
+    reverse: {
+      commander: 'Darius III',
+      briefing: 'You have the numbers and the horsemen, and the ground is yours. Overlap both Macedonian flanks with cavalry, hold the center around the king, and do not let a gap open in front of Darius.',
+      objective: 'Break the Macedonian army. Alexander leads the Companion cavalry on their right: rout them and Macedon wavers. Guard your own king.',
+      tactic: 'The Persian plan was to envelop a smaller army on open ground. It failed when the cavalry on the left was drawn away and a gap opened near the king. Keep your wings working round the flanks, but keep the center closed and the royal guard out of the first fight.'
+    }
+  },
+  {
+    id: 'agincourt', name: 'Agincourt', era: '1415 · MEDIEVAL WORLD', date: '25 October 1415',
+    location: 'Azincourt, northern France', commander: 'Henry V of England', friendly: 'English', enemy: 'French', ratio: 0.38,
+    war: 'THE HUNDRED YEARS’ WAR', mapTitle: 'Between the woods', motif: 'V',
+    summary: 'Mud, stakes and the longbow.',
+    briefing: 'Let them come through the mud. Your archers stand behind stakes that stop a charge from the front, as long as they stay put. When the French foot reaches your line, tired and crowded, throw everything at it before the next wave arrives.',
+    objective: 'Break the French army, or still hold your ground when the day ends. The French must come to you.',
+    history: 'A tired English army blocked a narrow field between two woods. French men-at-arms crossed deep mud under arrows and were beaten in a crush at the English line.',
+    context: 'Henry V’s army was marching for Calais when a larger French force barred the road. Rain had turned the ploughed field between the woods of Azincourt and Tramecourt to mud. The French attacked on foot in dense lines; arrows, mud and the narrow front broke up the advance before it reached the English men-at-arms.',
+    tactic: 'The woods kept the French from using their numbers, and the mud wore them out before the fighting began. English archers then joined the hand-to-hand fight against men too tired and crowded to defend themselves. Hold your position, keep shooting, and counterattack each French line as it arrives.',
+    source: 'https://www.britannica.com/event/Battle-of-Agincourt', sourceName: 'Encyclopaedia Britannica',
+    reverse: {
+      commander: 'The Constable of France',
+      briefing: 'The open field is a trap: deep mud under the longbows. The woods on either side are slower than open ground but far better than the mud, and they hide you from the archers. Work round both flanks before the center moves.',
+      objective: 'Break the English army before the day ends. If Henry still holds his ground at dusk, he has won.',
+      tactic: 'The French attack went straight down the muddy field, on a front too narrow for its numbers, and each line arrived exhausted. Stakes protect the English archers only from the front. Send men through the woods to take the archers from the side, and bring the center forward only when the flanks are in contact.'
+    }
+  },
+  {
+    id: 'waterloo', name: 'Waterloo', era: '1815 · AGE OF EMPIRES', date: '18 June 1815',
+    location: 'Mont-Saint-Jean, Belgium', commander: 'Napoleon Bonaparte', friendly: 'France', enemy: 'Allies', ratio: 0.46,
+    war: 'THE HUNDRED DAYS', mapTitle: 'The ridge of Mont-Saint-Jean', motif: 'VI',
+    summary: 'A ridge to break. A clock running out.',
+    briefing: 'Wellington holds the ridge and two fortified farms. The Prussians are marching toward your right and will reach the field in about two and a half minutes. Break the ridge before they arrive in strength: attack together, not in pieces.',
+    objective: 'Break the Allied army before the day ends. Taking the Mont-Saint-Jean ridge shakes them. Prussian corps arrive from the east at 2:30 and 3:35.',
+    history: 'Napoleon attacked Wellington’s army on a ridge south of Brussels. The Allied line held through the afternoon until the Prussians arrived on the French flank.',
+    context: 'Napoleon needed to beat Wellington before Blücher’s Prussians could join him. Wet ground delayed the French attack. The fortified farms of Hougoumont and La Haye Sainte broke up the assaults on the ridge, and by evening Prussian troops were fighting in Plancenoit behind the French right.',
+    tactic: 'French infantry, cavalry and guns attacked one after another instead of together, and Wellington’s squares held against unsupported cavalry. Time decided the battle. Combine your arms: guns to shake a formation, infantry to fix it, cavalry to break it. Keep a force facing east for the Prussians.',
+    source: 'https://www.britannica.com/event/Battle-of-Waterloo', sourceName: 'Encyclopaedia Britannica',
+    reverse: {
+      commander: 'The Duke of Wellington',
+      briefing: 'Hold the ridge and the two farms until the Prussians come. Form square against cavalry, keep your horsemen back for a counterstroke, and give the Prussians orders the moment they arrive on your left.',
+      objective: 'Break the French army, or still hold the field when the day ends. Prussian corps join you from the east at 2:30 and 3:35.',
+      tactic: 'Wellington kept most of his infantry behind the crest, out of the worst of the French guns, and fed reserves to whichever part of the line was failing. The garrisons of Hougoumont and La Haye Sainte tied up far more French troops than they cost. Hold, repair the line, and attack only when the Prussians are in the fight.'
     }
   }
 ];
@@ -588,6 +647,34 @@ window.battleFor = function (battle, side) {
           { x: 1255, y: 742, r: 48, name: 'Sokolnitz' }, { x: 1418, y: 818, r: 42, name: 'Telnitz' }];
         this.roads = [[{ x: 0, y: 1010 }, { x: 420, y: 1040 }, { x: 800, y: 960 }, { x: 990, y: 612 }, { x: 1080, y: 330 }, { x: 1190, y: 0 }],
           [{ x: 990, y: 612 }, { x: 1255, y: 742 }, { x: 1418, y: 818 }, { x: 1800, y: 700 }]];
+      } else if (scenarioId === 'gaugamela') {
+        // Darius chose an open plain and had it levelled for his chariots.
+        this.hills = [{ x: 300, y: 120, rx: 280, ry: 120, height: 22, name: 'Northern foothills' }];
+        this.forests = [{ x: 1660, y: 1095, rx: 110, ry: 70, name: 'Thorn scrub' }];
+        this.villages = [{ x: 1560, y: 150, r: 44, name: 'Gaugamela' }];
+        this.roads = [[{ x: 0, y: 610 }, { x: 600, y: 590 }, { x: 1200, y: 625 }, { x: 1800, y: 600 }]];
+        this.camps = [{ x: 900, y: 1140, team: 0, name: 'Macedonian camp' }, { x: 900, y: 62, team: 1, name: 'Persian camp' }];
+      } else if (scenarioId === 'agincourt') {
+        // Two woods squeeze the field into a funnel of wet ploughland.
+        this.forests = [{ x: 310, y: 560, rx: 250, ry: 430, name: 'Azincourt wood' },
+          { x: 1490, y: 560, rx: 250, ry: 430, name: 'Tramecourt wood' }];
+        this.muds = [{ x: 900, y: 575, rx: 345, ry: 165, name: 'Ploughed mud', speed: 0.36 }];
+        this.villages = [{ x: 230, y: 90, r: 44, name: 'Azincourt' }, { x: 1600, y: 95, r: 42, name: 'Tramecourt' },
+          { x: 1130, y: 1120, r: 44, name: 'Maisoncelle' }];
+        this.roads = [[{ x: 900, y: 1200 }, { x: 885, y: 820 }, { x: 912, y: 420 }, { x: 900, y: 0 }]];
+        this.camps = [{ x: 760, y: 1130, team: 0, name: 'English baggage' }, { x: 900, y: 62, team: 1, name: 'French camp' }];
+      } else if (scenarioId === 'waterloo') {
+        this.hills = [{ x: 900, y: 395, rx: 780, ry: 150, height: 40, name: 'Mont-Saint-Jean ridge' },
+          { x: 900, y: 950, rx: 620, ry: 130, height: 22, name: 'La Belle Alliance ridge' }];
+        this.villages = [{ x: 520, y: 600, r: 50, name: 'Hougoumont' }, { x: 905, y: 548, r: 40, name: 'La Haye Sainte' },
+          { x: 1400, y: 565, r: 44, name: 'Papelotte' }, { x: 1490, y: 975, r: 48, name: 'Plancenoit' },
+          { x: 900, y: 140, r: 46, name: 'Mont-Saint-Jean' }];
+        this.forests = [{ x: 455, y: 700, rx: 105, ry: 62, name: 'Hougoumont wood' },
+          { x: 1700, y: 760, rx: 90, ry: 60, name: 'Paris wood' }, { x: 150, y: 170, rx: 140, ry: 150, name: 'Forest of Soignes' }];
+        this.muds = [{ x: 900, y: 690, rx: 400, ry: 50, name: 'Rain-soaked valley' }];
+        this.roads = [[{ x: 900, y: 1200 }, { x: 905, y: 900 }, { x: 905, y: 548 }, { x: 900, y: 140 }, { x: 892, y: 0 }],
+          [{ x: 0, y: 425 }, { x: 600, y: 412 }, { x: 905, y: 432 }, { x: 1400, y: 445 }, { x: 1800, y: 470 }],
+          [{ x: 1800, y: 800 }, { x: 1490, y: 975 }, { x: 905, y: 900 }]];
       }
       for (const water of this.waters) if (water.kind === 'river') water.points = smoothCourse(water.points, 4);
       this._columns = WIDTH / CELL;
@@ -643,7 +730,7 @@ window.battleFor = function (battle, side) {
         }
       }
       for (const mud of this.muds) {
-        if (ellipse(x, y, mud) <= 1) return { ...base, type: 'mud', name: mud.name || 'Mud', speed: 0.62 };
+        if (ellipse(x, y, mud) <= 1) return { ...base, type: 'mud', name: mud.name || 'Mud', speed: mud.speed || 0.62 };
       }
       return base;
     }
@@ -889,9 +976,12 @@ window.battleFor = function (battle, side) {
   const MELEE_RATE = 0.0026;
   const PUSH_RATE = 7;
   const clamp = (n, low, high) => Math.max(low, Math.min(high, n));
-  const viable = (f) => f.count > 0 && f.status !== 'routing' && f.status !== 'defeated';
+  // A formation that is `away` has not yet reached the field: it cannot fight, be seen or be ordered.
+  const viable = (f) => f.count > 0 && !f.away && f.status !== 'routing' && f.status !== 'defeated';
   // Still on the field, whether fighting or running.
-  const present = (f) => f.count > 0 && !f.fled && f.status !== 'defeated';
+  const present = (f) => f.count > 0 && !f.away && !f.fled && f.status !== 'defeated';
+  // Archers behind sharpened stakes keep that protection only where they planted them.
+  const planted = (f) => f.stakes && Math.hypot(f.x - f.stakeX, f.y - f.stakeY) < 40;
   const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
   const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
   const angleDistance = (a, b) => Math.abs(wrap(a - b));
@@ -912,6 +1002,7 @@ window.battleFor = function (battle, side) {
     cannon: {range: 580, ammo: 16, reload: 13, power: 0.14, effect: 'cannon', arc: 0.55},
     musket: {range: 285, ammo: 32, reload: 8, power: 0.024, effect: 'musket', arc: 0.8},
     bow: {range: 315, ammo: 24, reload: 6, power: 0.018, effect: 'arrow', arc: 1.05},
+    longbow: {range: 345, ammo: 34, reload: 4.5, power: 0.032, effect: 'arrow', arc: 1.05},
     sling: {range: 290, ammo: 28, reload: 5.5, power: 0.016, effect: 'arrow', arc: 1.05},
     javelin: {range: 150, ammo: 10, reload: 4.5, power: 0.02, effect: 'arrow', arc: 1.05}
   };
@@ -987,6 +1078,68 @@ window.battleFor = function (battle, side) {
         ['Northern levy', 'infantry', 'levy', 'light', 1200, 368, {role: 'support', weapon: 'spear'}]
       ]
     ],
+    // Gaugamela: Alexander, outnumbered on an open plain, against Darius.
+    gaugamela: [
+      [
+        ['Companion cavalry', 'cavalry', 'elite', 'heavy', 1290, 800, {shock: true, general: true, role: 'strike', after: 45}],
+        ['Hypaspists', 'infantry', 'elite', 'medium', 1130, 800, {role: 'line'}],
+        ['Phalanx of Coenus', 'infantry', 'veteran', 'heavy', 975, 815, {weapon: 'spear', role: 'line'}],
+        ['Phalanx of Perdiccas', 'infantry', 'veteran', 'heavy', 825, 830, {weapon: 'spear', role: 'line'}],
+        ['Phalanx of Craterus', 'infantry', 'veteran', 'heavy', 675, 845, {weapon: 'spear', role: 'line'}],
+        ['Thessalian cavalry', 'cavalry', 'veteran', 'heavy', 480, 860, {shock: true, role: 'wing'}],
+        ['Agrianian javelins', 'archers', 'veteran', 'light', 1250, 715, {weapon: 'javelin', role: 'screen'}],
+        ['Cretan archers', 'archers', 'veteran', 'light', 900, 745, {weapon: 'bow', role: 'screen'}],
+        ['Greek mercenaries', 'infantry', 'regular', 'medium', 1180, 930, {weapon: 'spear', role: 'support', partner: 1}],
+        ['Allied hoplites', 'infantry', 'regular', 'heavy', 760, 950, {weapon: 'spear', role: 'support', partner: 3}],
+        ['Thracian foot', 'infantry', 'regular', 'light', 520, 950, {role: 'support', partner: 4}],
+        ['Paeonian light horse', 'cavalry', 'regular', 'light', 1430, 860, {weapon: 'javelin', role: 'wing'}]
+      ],
+      [
+        ['Bactrian cavalry', 'cavalry', 'regular', 'medium', 1420, 400, {role: 'wing'}],
+        ['Scythian horse', 'cavalry', 'regular', 'light', 1570, 450, {weapon: 'javelin', role: 'wing'}],
+        ['Scythed chariots', 'cavalry', 'levy', 'light', 1000, 520, {shock: true, role: 'wing', size: 0.45}],
+        ['Persian Immortals', 'infantry', 'regular', 'medium', 1010, 400, {role: 'guard'}],
+        ['Greek hoplites of Darius', 'infantry', 'veteran', 'heavy', 850, 400, {weapon: 'spear', role: 'guard'}],
+        ['Royal kinsmen', 'cavalry', 'elite', 'heavy', 930, 300, {general: true, role: 'wall'}],
+        ['Babylonian levy', 'infantry', 'levy', 'light', 660, 400, {role: 'line', after: 35, size: 1.2}],
+        ['Median levy', 'infantry', 'levy', 'light', 1200, 400, {role: 'line', after: 35, size: 1.2}],
+        ['Indian and Carian foot', 'infantry', 'levy', 'medium', 760, 300, {role: 'line', after: 60}],
+        ['Armenian cavalry', 'cavalry', 'levy', 'medium', 430, 420, {role: 'wing'}],
+        ['Cappadocian cavalry', 'cavalry', 'levy', 'medium', 280, 470, {role: 'wing'}],
+        ['Mardian archers', 'archers', 'regular', 'light', 930, 480, {weapon: 'bow', role: 'screen'}]
+      ]
+    ],
+    // Agincourt: Henry V's archers and men-at-arms in a muddy funnel between two woods.
+    agincourt: [
+      [
+        ['Camoys’ men-at-arms', 'infantry', 'elite', 'heavy', 760, 790, {role: 'wall'}],
+        ['King Henry’s battle', 'infantry', 'elite', 'heavy', 900, 790, {general: true, role: 'wall'}],
+        ['York’s men-at-arms', 'infantry', 'elite', 'heavy', 1040, 790, {role: 'wall'}],
+        ['Left-wing longbows', 'archers', 'veteran', 'light', 610, 760, {weapon: 'longbow', role: 'volley', stakes: true, size: 1.3}],
+        ['Right-wing longbows', 'archers', 'veteran', 'light', 1190, 760, {weapon: 'longbow', role: 'volley', stakes: true, size: 1.3}],
+        ['Erpingham’s archers', 'archers', 'elite', 'light', 830, 720, {weapon: 'longbow', role: 'volley', stakes: true}],
+        ['Welsh archers', 'archers', 'veteran', 'light', 970, 720, {weapon: 'longbow', role: 'volley', stakes: true}],
+        ['Cheshire archers', 'archers', 'veteran', 'light', 480, 705, {weapon: 'longbow', role: 'volley', stakes: true}],
+        ['Lancashire archers', 'archers', 'veteran', 'light', 1320, 705, {weapon: 'longbow', role: 'volley', stakes: true}],
+        ['Household knights', 'cavalry', 'veteran', 'heavy', 900, 905, {shock: true, role: 'support', partner: 1, size: 0.5}],
+        ['Gascon men-at-arms', 'infantry', 'regular', 'heavy', 760, 880, {role: 'support', partner: 0, size: 0.7}],
+        ['Baggage guard', 'infantry', 'levy', 'light', 1040, 880, {role: 'support', partner: 2, size: 0.6}]
+      ],
+      [
+        ['Knights of Vendôme', 'cavalry', 'veteran', 'heavy', 650, 430, {shock: true, role: 'wing', size: 0.7}],
+        ['Knights of Brabant', 'cavalry', 'veteran', 'heavy', 1150, 430, {shock: true, role: 'wing', size: 0.7}],
+        ['The Constable’s battle', 'infantry', 'veteran', 'heavy', 900, 400, {general: true, role: 'line', after: 14}],
+        ['Bourbon’s men-at-arms', 'infantry', 'veteran', 'heavy', 750, 400, {role: 'line', after: 14}],
+        ['Orléans’ men-at-arms', 'infantry', 'veteran', 'heavy', 1050, 400, {role: 'line', after: 14}],
+        ['Genoese crossbowmen', 'archers', 'regular', 'medium', 820, 320, {role: 'screen', after: 14}],
+        ['French archers', 'archers', 'levy', 'light', 980, 320, {role: 'screen', after: 14}],
+        ['Alençon’s battle', 'infantry', 'regular', 'heavy', 830, 240, {role: 'line', after: 95}],
+        ['Bar’s battle', 'infantry', 'regular', 'heavy', 980, 240, {role: 'line', after: 95}],
+        ['Men-at-arms of Nevers', 'infantry', 'regular', 'heavy', 680, 240, {role: 'line', after: 95}],
+        ['Rearguard horse', 'cavalry', 'levy', 'medium', 1130, 160, {role: 'wing', after: 190}],
+        ['Rearguard levy', 'infantry', 'levy', 'medium', 900, 150, {role: 'line', after: 190}]
+      ]
+    ],
     austerlitz: [
       [
         ['Light cavalry', 'cavalry', 'regular', 'light', 225, 925, {role: 'left'}],
@@ -1016,14 +1169,53 @@ window.battleFor = function (battle, side) {
         ['Allied artillery', 'artillery', 'regular', 'light', 930, 560, {role: 'guns'}],
         ['Guard cavalry', 'cavalry', 'elite', 'heavy', 1070, 235, {role: 'guard', shock: true}]
       ]
+    ],
+    // Waterloo: Napoleon must break Wellington's ridge before the Prussians arrive from the east.
+    waterloo: [
+      [
+        ['Reille’s corps', 'infantry', 'regular', 'medium', 560, 810, {role: 'line', after: 18}],
+        ['D’Erlon’s first division', 'infantry', 'regular', 'medium', 1010, 830, {role: 'line', after: 18}],
+        ['D’Erlon’s second division', 'infantry', 'regular', 'medium', 1170, 830, {role: 'line', after: 18}],
+        ['Lobau’s corps', 'infantry', 'regular', 'medium', 1340, 900, {role: 'guard'}],
+        ['Milhaud’s cuirassiers', 'cavalry', 'veteran', 'heavy', 760, 940, {shock: true, role: 'wing', after: 60}],
+        ['Kellermann’s cuirassiers', 'cavalry', 'veteran', 'heavy', 1040, 940, {shock: true, role: 'wing', after: 60}],
+        ['Grand battery', 'artillery', 'veteran', 'light', 960, 770, {role: 'guns'}],
+        ['Guard artillery', 'artillery', 'veteran', 'light', 790, 790, {role: 'guns'}],
+        ['Old Guard', 'infantry', 'elite', 'heavy', 900, 1045, {general: true, role: 'line', after: 120}],
+        ['Middle Guard', 'infantry', 'elite', 'medium', 1050, 1045, {role: 'line', after: 100}],
+        ['Young Guard', 'infantry', 'veteran', 'medium', 1250, 1020, {role: 'guard'}],
+        ['Lancers of the Guard', 'cavalry', 'veteran', 'medium', 400, 910, {role: 'wing', after: 45}]
+      ],
+      [
+        ['Foot Guards at Hougoumont', 'infantry', 'elite', 'medium', 520, 600, {role: 'wall', size: 0.7}],
+        ['King’s German Legion', 'infantry', 'veteran', 'medium', 905, 548, {role: 'wall', size: 0.5}],
+        ['Picton’s division', 'infantry', 'veteran', 'medium', 1130, 440, {role: 'guard'}],
+        ['Alten’s division', 'infantry', 'regular', 'medium', 760, 440, {role: 'guard'}],
+        ['Dutch-Belgian division', 'infantry', 'levy', 'medium', 1300, 450, {role: 'guard'}],
+        ['Wellington’s reserve', 'infantry', 'elite', 'medium', 900, 330, {general: true, role: 'guard'}],
+        ['Pirch’s Prussian corps', 'infantry', 'regular', 'medium', 1735, 640, {role: 'line', arrives: 215, angle: Math.PI}],
+        ['Household Brigade', 'cavalry', 'veteran', 'heavy', 820, 330, {shock: true, role: 'guard'}],
+        ['Union Brigade', 'cavalry', 'veteran', 'heavy', 1080, 330, {shock: true, role: 'guard'}],
+        ['Allied artillery', 'artillery', 'veteran', 'light', 960, 470, {role: 'guns'}],
+        ['Bülow’s Prussian corps', 'infantry', 'regular', 'medium', 1735, 880, {role: 'line', arrives: 150, angle: Math.PI, size: 1.3}],
+        ['Prussian cavalry', 'cavalry', 'regular', 'medium', 1735, 760, {role: 'wing', arrives: 150, angle: Math.PI}]
+      ]
     ]
   };
+
+  const ERA = {cannae: 'ancient', gaugamela: 'ancient', hastings: 'medieval', agincourt: 'medieval', austerlitz: 'gunpowder', waterloo: 'gunpowder'};
+  // Armies that stand to receive an attack ('wall', 'guard' and 'volley' roles), keyed by
+  // battle and army, with the time at which they give up waiting and attack.
+  const SALLY = {'agincourt:0': 75, 'waterloo:1': 235, 'gaugamela:1': 130};
+  // Battles one army has to win by attacking, by roster order: if the day ends undecided, the other holds the field.
+  const ASSAILANT = {agincourt: 1, waterloo: 0};
 
   // Ground worth fighting for. Taking it shakes the side that held it. `holder`
   // names the army in ROSTERS order, whichever of them the player commands.
   const OBJECTIVES = {
     hastings: {name: 'Senlac ridge', x: 900, y: 440, r: 210, holder: 1},
-    austerlitz: {name: 'Pratzen Heights', x: 950, y: 520, r: 200, holder: 1}
+    austerlitz: {name: 'Pratzen Heights', x: 950, y: 520, r: 200, holder: 1},
+    waterloo: {name: 'Mont-Saint-Jean ridge', x: 900, y: 420, r: 210, holder: 1}
   };
 
   function hashString(value) {
@@ -1039,7 +1231,7 @@ window.battleFor = function (battle, side) {
     const noun = type === 'artillery' ? 'artillery' :
       type === 'cavalry' ? (weapon === 'javelin' ? 'skirmish cavalry' : 'cavalry') :
         weapon === 'musket' ? (armour === 'light' ? 'light infantry' : 'line infantry') :
-          weapon === 'bow' ? 'archers' : weapon === 'sling' ? 'slingers' : weapon === 'javelin' ? 'skirmishers' :
+          weapon === 'bow' ? 'archers' : weapon === 'longbow' ? 'longbowmen' : weapon === 'sling' ? 'slingers' : weapon === 'javelin' ? 'skirmishers' :
             weapon === 'spear' ? 'spearmen' : 'infantry';
     const weight = type === 'artillery' || type === 'archers' || weapon === 'musket' || armour === 'medium' ? '' : armour + ' ';
     return QUALITY[quality].label + ' ' + weight + noun;
@@ -1147,9 +1339,10 @@ window.battleFor = function (battle, side) {
             const spawn = this._nearestGround(x, y);
             x = spawn.x; y = spawn.y;
           }
+          const era = ERA[rosterId];
           const weapon = options.weapon || (type === 'artillery' ? 'cannon' :
-            this.scenarioId === 'austerlitz' && type !== 'cavalry' ? 'musket' :
-              type === 'archers' ? (this.scenarioId === 'cannae' ? 'sling' : 'bow') : type === 'cavalry' ? 'lance' : 'sword');
+            era === 'gunpowder' && type !== 'cavalry' ? 'musket' :
+              type === 'archers' ? (era === 'ancient' ? 'sling' : 'bow') : type === 'cavalry' ? 'lance' : 'sword');
           const profile = WEAPONS[weapon] || {range: 0, ammo: 0, reload: 0};
           const scale = clamp(Math.sqrt(options.size || 1), 0.82, 1.18);
           const baseWidth = (type === 'cavalry' ? 124 : 142) * scale;
@@ -1179,6 +1372,11 @@ window.battleFor = function (battle, side) {
             combatTargetId: null,
             engaged: false, flanked: 0, foeAngle: null,
             fled: false, rallied: false,
+            // Reinforcements: off the field until `arrives` seconds have passed.
+            away: options.arrives > 0, arrives: options.arrives > 0 ? options.arrives : 0,
+            // Stakes stay where they were planted; `staked` says whether the formation still stands behind them.
+            stakes: !!options.stakes, staked: !!options.stakes, stakeX: x, stakeY: y, stakeAngle: angle,
+            _after: options.after > 0 ? options.after : 0,
             _lossFraction: 0,
             _killFraction: 0,
             _path: [], _pathClock: 0, _plannedX: NaN, _plannedY: NaN,
@@ -1210,8 +1408,8 @@ window.battleFor = function (battle, side) {
     // the army's starting area with room behind it and to the sides, kept
     // clear of the opposing line.
     _deploymentZone() {
-      const mine = this.formations.filter(f => f.team === 0 && f.count > 0);
-      const foes = this.formations.filter(f => f.team === 1 && f.count > 0);
+      const mine = this.formations.filter(f => f.team === 0 && f.count > 0 && !f.away);
+      const foes = this.formations.filter(f => f.team === 1 && f.count > 0 && !f.away);
       if (!mine.length) return null;
       const south = this._south[0];
       const ys = mine.map(f => f.y), xs = mine.map(f => f.x);
@@ -1232,7 +1430,7 @@ window.battleFor = function (battle, side) {
       const zone = this.deployment, moved = new Map();
       for (const p of placements || []) {
         const f = this.formations[p.id];
-        if (!f || f.team !== 0 || !(f.count > 0) || !Number.isFinite(p.x) || !Number.isFinite(p.y)) return 'zone';
+        if (!f || f.team !== 0 || !(f.count > 0) || f.away || !Number.isFinite(p.x) || !Number.isFinite(p.y)) return 'zone';
         if (p.x < zone.x0 || p.x > zone.x1 || p.y < zone.y0 || p.y > zone.y1) return 'zone';
         if (this.terrain.sample(p.x, p.y).blocked) return 'water';
         moved.set(f.id, {...f, x: p.x, y: p.y, angle: Number.isFinite(p.angle) ? p.angle : f.angle});
@@ -1240,7 +1438,7 @@ window.battleFor = function (battle, side) {
       // Formations that start side by side may stay that way, but no move may close a gap further.
       for (const a of moved.values()) {
         for (const other of this.formations) {
-          if (other.id === a.id || other.team !== 0 || !(other.count > 0)) continue;
+          if (other.id === a.id || other.team !== 0 || !(other.count > 0) || other.away) continue;
           const gap = separation(box(a), box(moved.get(other.id) || other)).gap;
           if (gap < 2 && gap < separation(box(this.formations[a.id]), box(other)).gap - .01) return 'overlap';
         }
@@ -1259,6 +1457,7 @@ window.battleFor = function (battle, side) {
         f.targetX = f.x; f.targetY = f.y; f.targetId = null; f.command = 'hold';
         f._orders = []; f._path = []; f._faceAngle = NaN; f._plannedX = NaN; f._plannedY = NaN; f._chase = false;
         f._homeX = f.x; f._homeY = f.y; f._homeAngle = f.angle;
+        f.stakeX = f.x; f.stakeY = f.y; f.stakeAngle = f.angle;
         this._sampleFormation(f);
       }
       return '';
@@ -1340,7 +1539,7 @@ window.battleFor = function (battle, side) {
       const dx = target.x - f.x, dy = target.y - f.y;
       const lengthSquared = dx * dx + dy * dy;
       if (!lengthSquared) return false;
-      const arcing = f.weapon === 'bow' || f.weapon === 'sling' || f.weapon === 'javelin';
+      const arcing = !!WEAPONS[f.weapon] && WEAPONS[f.weapon].effect === 'arrow';
       for (const ally of this.formations) {
         if (ally === f || ally.team !== f.team || !viable(ally)) continue;
         const projection = ((ally.x - f.x) * dx + (ally.y - f.y) * dy) / lengthSquared;
@@ -1638,7 +1837,7 @@ window.battleFor = function (battle, side) {
           const ahead = (f.x - e.x) * cos + (f.y - e.y) * sin;
           const across = -(f.x - e.x) * sin + (f.y - e.y) * cos;
           if (e.stance === 'square') s += 520;
-          if (e.weapon === 'spear' || e.stance === 'shieldwall') s += 50;
+          if (e.weapon === 'spear' || e.stance === 'shieldwall' || planted(e)) s += 50;
           s += e.engaged ? -110 : 70;
           if (ahead > -12) {
             // In front of formed infantry: look for an open end to ride around.
@@ -1763,10 +1962,15 @@ window.battleFor = function (battle, side) {
       }
       if (!mine.length || !foes.length) return;
       let front = 0, lines = 0;
-      for (const f of mine) if (f._role === 'line' && !f.engaged) { front += f.y; lines++; }
+      // The line dresses on the formations already advancing, not on waves still waiting their turn.
+      for (const f of mine) if (f._role === 'line' && !f.engaged && !(f._after > this.time)) { front += f.y; lines++; }
       front = lines > 1 ? front / lines : NaN;
       const plan = this._plan;
       const pinned = mine.some(f => f.engaged && f.type === 'infantry');
+      // An army that stands to receive comes out once the hour is late or the attacker is spent.
+      let foeStrength = 0;
+      for (const f of foes) foeStrength += f.count;
+      const sally = SALLY[plan] != null && (this.time > SALLY[plan] || foeStrength < this._startStrength[0] * 0.45);
 
       if (plan === 'hastings:1') {
         // A reserve steps into any gap torn in the shield wall.
@@ -1797,6 +2001,7 @@ window.battleFor = function (battle, side) {
       }
 
       for (const f of mine) {
+        if (f._after > this.time && foes.some(e => distance(f, e) < 270)) f._after = 0;
         if (f.weapon === 'musket' && f.type === 'infantry') this._aiSquare(f, foes);
         if (f._evade > this.time) continue;
         const role = f._role;
@@ -1855,8 +2060,12 @@ window.battleFor = function (battle, side) {
             else if (f.type === 'cavalry') this._aiHunt(f, foes, near);
             else this._aiAdvance(f, foes, NaN, near);
           } else this._aiHold(f, f._homeAngle);
-        } else if (role === 'support') this._aiSupport(f, foes);
-        else if (role === 'screen' || (!role && f.type === 'archers')) this._aiSkirmish(f, foes, mine);
+        } else if (f._after > this.time && !foes.some(e => distance(f, e) < 270)) this._aiHold(f, f._homeAngle);   // a later wave, still waiting
+        else if (role === 'wall') this._aiGuard(f, foes, everyone, {wall: true, leash: 330});   // never leaves its post
+        else if (role === 'guard' && !sally) this._aiGuard(f, foes, everyone, {react: f.type === 'cavalry' ? 240 : 190, leash: 300});
+        else if (role === 'volley' && !sally) this._aiHold(f, f._homeAngle);
+        else if (role === 'support') this._aiSupport(f, foes);
+        else if (role === 'screen' || role === 'volley' || (!role && f.type === 'archers')) this._aiSkirmish(f, foes, mine);
         else if (f.type === 'cavalry') this._aiHunt(f, foes);
         else if (f.type === 'artillery') this._aiHold(f, f._homeAngle);
         else this._aiAdvance(f, foes, front);
@@ -2085,7 +2294,10 @@ window.battleFor = function (battle, side) {
               if (!square && !flank && t.type === 'infantry' && t.cohesion > 45) {
                 power *= t.weapon === 'spear' || t.stance === 'shieldwall' ? 0.55 : 0.75;
               }
-              if (f.momentum > 0.3 && !square) {
+              // Planted stakes do the same for archers who have not left them.
+              const staked = !flank && planted(t);
+              if (staked) power *= 0.45;
+              if (f.momentum > 0.3 && !square && !staked) {
                 pressure[t.id] += dt * f.momentum * 0.85 * share;
                 disruption[t.id] += dt * f.momentum * 1.5 * share;
               }
@@ -2293,11 +2505,17 @@ window.battleFor = function (battle, side) {
         for (const f of this.formations) if (viable(f)) this._startStrength[f.team] += f.count;
       }
       this.time += dt;
+      for (const f of this.formations) {
+        if (!f.away || this.time < f.arrives) continue;
+        f.away = false;
+        if (f.count > 0) { this._startStrength[f.team] += f.count; this._sampleFormation(f); this._event('arrive', f); }
+      }
       this.effects = this.effects.filter(effect => this.time - effect.time < effect.life);
       this._aiClock -= dt;
       if (this._aiClock <= 0) { this._ai(); this._aiClock = this._aiInterval; }
       for (const f of this.formations) this._move(f, dt);
       this._separate(dt);
+      for (const f of this.formations) if (f.stakes) f.staked = planted(f);
       this._findContacts();
       this._fight(dt);
       this._resolve(dt);
@@ -2310,6 +2528,9 @@ window.battleFor = function (battle, side) {
         if (this.objective) strength[this.objective.holder] *= 1.25;
         const difference = Math.abs(strength[0] - strength[1]);
         this.winner = difference < Math.max(strength[0], strength[1]) * 0.03 ? 'draw' : strength[0] > strength[1] ? 'friendly' : 'enemy';
+        // An army that had to break the other and did not has lost the day.
+        const assailant = ASSAILANT[this.scenarioId];
+        if (assailant != null) this.winner = (assailant ^ this.side) === 0 ? 'enemy' : 'friendly';
         this.resultReason = 'time_limit';
       }
     }
@@ -2330,12 +2551,14 @@ window.battleFor = function (battle, side) {
       const routed = [0, 0];
       const fatigue = [0, 0];
       const cohesion = [0, 0];
+      const reserve = [0, 0];
       for (const f of this.formations) {
         counts[f.team] += f.count;
         morale[f.team] += f.count * f.morale;
         fatigue[f.team] += f.count * f.fatigue;
         cohesion[f.team] += f.count * f.cohesion;
         if (viable(f)) active[f.team] += f.count;
+        else if (f.away) reserve[f.team] += f.count;
         else routed[f.team] += f.count;
       }
       return {
@@ -2349,6 +2572,7 @@ window.battleFor = function (battle, side) {
         enemyCohesion: counts[1] ? cohesion[1] / counts[1] : 0,
         friendlyActive: active[0], enemyActive: active[1],
         friendlyRouted: routed[0], enemyRouted: routed[1],
+        friendlyReserve: reserve[0], enemyReserve: reserve[1],
         friendlyCollapsed: this.collapsed[0], enemyCollapsed: this.collapsed[1],
         fog: this.fog ? 1 - smooth((this.time - this.fog.until * 0.45) / (this.fog.until * 0.55)) : 0,
         objective: this.objective ? {...this.objective} : null,
@@ -2416,6 +2640,37 @@ window.battleFor = function (battle, side) {
       roof: ['#a5563b', '#7c3f2c'], hedge: '#5c6048', clouds: 0.1
     }
   };
+  // `base` names the family of ground detail a battle shares: dry plain, green fields or winter.
+  PALETTES.cannae.base = 'cannae'; PALETTES.cannae.seed = 216; PALETTES.cannae.label = ['APULIAN PLAIN', 1010, 215];
+  PALETTES.hastings.base = 'hastings'; PALETTES.hastings.seed = 1066;
+  PALETTES.austerlitz.base = 'austerlitz'; PALETTES.austerlitz.seed = 1805;
+  PALETTES.gaugamela = {
+    base: 'cannae', seed: 331, label: ['PLAIN OF GAUGAMELA', 900, 615],
+    teams: [{main: '#8a4aa8', trim: '#f0e2b6'}, {main: '#c9891f', trim: '#1f6f78'}],
+    ground: ['#d2bb84', '#c2ac74', '#e2cf9c'], far: '#8a7c58', snow: null,
+    water: ['#4a8088', '#7fb0ae'], bank: '#c8b488',
+    trees: ['#7c8446', '#69733a', '#909552', '#84894a'],
+    fields: ['#d6c184', '#c9b274', '#e0cd96', '#bfa96c', '#d0b878'],
+    roof: ['#c9a876', '#9a7c50'], hedge: '#787a48', clouds: 0.08
+  };
+  PALETTES.agincourt = {
+    base: 'hastings', seed: 1415,
+    teams: [{main: '#b6332b', trim: '#ecca62'}, {main: '#2f5bb0', trim: '#ecca62'}],
+    ground: ['#8c8f58', '#7b7f4c', '#a09a66'], far: '#585c40', snow: null,
+    water: ['#46707c', '#7aa2a0'], bank: '#8a845a',
+    trees: ['#6f6a34', '#5a5a2e', '#8c7a34', '#a8782e', '#98602a', '#66663a'],
+    fields: ['#94905a', '#86804e', '#a69a64', '#7a7848', '#8f8656'],
+    roof: ['#a88c58', '#7e6840'], hedge: '#4c5230', clouds: 0.26
+  };
+  PALETTES.waterloo = {
+    base: 'hastings', seed: 1815,
+    teams: [{main: '#3158b4', trim: '#f2ede0'}, {main: '#b83b30', trim: '#f0e4c4'}],
+    ground: ['#8fa458', '#7e9449', '#b4b468'], far: '#5b6c42', snow: null,
+    water: ['#46768a', '#7ea8aa'], bank: '#8e8c5c',
+    trees: ['#4c7034', '#40622e', '#5f7f3a', '#6c8640'],
+    fields: ['#a6b25c', '#c4b866', '#8aa04c', '#cfc070', '#98aa54'],
+    roof: ['#b0583c', '#84402c'], hedge: '#415c2c', clouds: 0.22
+  };
 
   function random(seed) {
     return function () {
@@ -2453,6 +2708,10 @@ window.battleFor = function (battle, side) {
     ctx.closePath();
   }
 
+  // Formations this close are treated as touching, so loose ranks do not mingle across a narrow gap.
+  const CONTACT_GAP = 5;
+  const NO_CONTACT = new Float32Array([0, 0, 1e6, 0, 0, 1e6, 0, 0, 1e6]);
+
   const VERTEX_SHADER = `
     precision highp float;
     attribute vec2 a_offset;
@@ -2474,6 +2733,7 @@ window.battleFor = function (battle, side) {
     uniform float u_disorder;
     uniform float u_rout;
     uniform float u_seed;
+    uniform vec3 u_contact[3];
     varying mediump float v_shade;
     varying mediump float v_hash;
     float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -2499,6 +2759,12 @@ window.battleFor = function (battle, side) {
       float surge = .55 + .65 * sin(u_time * 5.5 + h1 * 6.2832);
       world += u_foe * u_engaged * near * u_spacing * surge;
       world += vec2(-u_foe.y, u_foe.x) * u_engaged * near * u_spacing * .32 * sin(u_time * 4.1 + h2 * 6.2832);
+      // Nobody walks through the enemy: men who would cross a line of contact crowd up behind it.
+      for (int i = 0; i < 3; i++) {
+        vec3 line = u_contact[i];
+        float over = dot(world - u_position, line.xy) - line.z;
+        if (over > 0.0) world -= line.xy * (over * (1.0 + .3 * h2) + u_spacing * (h1 * .9 - .4) * min(1.0, over / u_spacing));
+      }
       vec2 screen = (world - u_camera) * u_scale;
       gl_Position = vec4(screen.x * 2.0 / u_resolution.x, -screen.y * 2.0 / u_resolution.y, 0.0, 1.0);
       gl_PointSize = u_size;
@@ -2610,7 +2876,7 @@ window.battleFor = function (battle, side) {
     }
   `;
 
-  const UNIFORMS = ['position', 'extent', 'camera', 'resolution', 'rotation', 'trailPosition', 'trailRotation', 'foe', 'reach',
+  const UNIFORMS = ['contact', 'position', 'extent', 'camera', 'resolution', 'rotation', 'trailPosition', 'trailRotation', 'foe', 'reach',
     'engaged', 'scale', 'size', 'spacing', 'time', 'moving', 'disorder', 'rout', 'seed', 'color', 'trim', 'kind', 'detail', 'alpha'];
 
   class BattleRenderer {
@@ -2800,8 +3066,8 @@ window.battleFor = function (battle, side) {
     setScenario(scenario, terrain) {
       this.scenario = scenario || {};
       const id = String(this.scenario.id || 'cannae').toLowerCase();
-      this.terrainVariant = id.includes('auster') ? 'austerlitz' : id.includes('hasting') ? 'hastings' : 'cannae';
-      this.palette = PALETTES[this.terrainVariant];
+      this.palette = PALETTES[id] || PALETTES[id.includes('auster') ? 'austerlitz' : id.includes('hasting') ? 'hastings' : 'cannae'];
+      this.terrainVariant = this.palette.base;
       // The player's army is always team 0; when it is the second army its colours swap with it.
       this.side = this.scenario.side === 1 ? 1 : 0;
       this.teamColors = (this.side ? [this.palette.teams[1], this.palette.teams[0]] : this.palette.teams).map(team => ({
@@ -2873,7 +3139,7 @@ window.battleFor = function (battle, side) {
       const palette = this.palette;
       const STEP = 2;   // world units per ground pixel
       const gw = (WORLD_W + MARGIN * 2) / STEP, gh = (WORLD_H + MARGIN * 2) / STEP;
-      const seed = this.terrainVariant === 'austerlitz' ? 1805 : this.terrainVariant === 'hastings' ? 1066 : 216;
+      const seed = this.palette.seed;
       const broad = noiseField(seed), fine = noiseField(seed + 9);
       const height = new Float32Array(gw * gh), tone = new Float32Array(gw * gh), grain = new Float32Array(gw * gh);
       for (let j = 0; j < gh; j++) {
@@ -2931,7 +3197,7 @@ window.battleFor = function (battle, side) {
       const palette = this.palette, variant = this.terrainVariant;
       const frost = variant === 'austerlitz';
       const terrain = this.terrain || { hills: [], forests: [], waters: [], fords: [], muds: [], roads: [], villages: [], camps: [] };
-      const rng = random(frost ? 610 : variant === 'hastings' ? 1066 : 216);
+      const rng = random(frost ? 610 : palette.seed);
       const sample = (x, y) => terrain.sample ? terrain.sample(clamp(x, 1, WORLD_W - 1), clamp(y, 1, WORLD_H - 1)) : { type: 'plain', elevation: 0 };
       ctx.setTransform(MAP_SCALE, 0, 0, MAP_SCALE, MARGIN * MAP_SCALE, MARGIN * MAP_SCALE);
       this.paintGround(ctx);
@@ -3150,7 +3416,7 @@ window.battleFor = function (battle, side) {
       for (const ford of terrain.fords) this.mapLabel(ctx, 'FORD', ford.x + ford.r + 24, ford.y - 14, 9, .62);
       for (const village of (terrain.villages || [])) this.mapLabel(ctx, village.name.toUpperCase(), village.x, village.y - village.r - 8, 10, .68);
       for (const camp of (terrain.camps || [])) this.mapLabel(ctx, camp.name.toUpperCase(), camp.x, camp.y + (camp.y < 600 ? 52 : -44), 10, .6);
-      if (variant === 'cannae') this.mapLabel(ctx, 'APULIAN PLAIN', 1010, 215, 16, .5);
+      if (palette.label) this.mapLabel(ctx, palette.label[0], palette.label[1], palette.label[2], 16, .5);
 
       // The playable field ends at a faint surveyed line.
       ctx.strokeStyle = 'rgba(30,34,22,.4)'; ctx.lineWidth = 1.4; ctx.setLineDash([10, 7]);
@@ -3232,13 +3498,14 @@ window.battleFor = function (battle, side) {
       // Each formation darkens the ground it stands on; less so up close.
       const ground = clamp(1.5 / scale, .3, 1);
       for (const f of formations) {
-        if (!(f.count > 0) || f.fled || f.status === 'routing') continue;
+        if (!(f.count > 0) || f.fled || f.away || f.status === 'routing') continue;
         const w = f.width || 100, d = f.depth || 60;
         ctx.save(); ctx.translate(f.x, f.y); ctx.rotate((f.angle || 0) + Math.PI / 2);
         ctx.fillStyle = `rgba(14,16,8,${.08 * ground})`; roundedRect(ctx, -w / 2 - 3, -d / 2 - 3, w + 6, d + 6, 5); ctx.fill();
         ctx.fillStyle = `rgba(14,16,8,${.08 * ground})`; roundedRect(ctx, -w / 2 - .5, -d / 2 - .5, w + 1, d + 1, 3); ctx.fill();
         ctx.restore();
       }
+      this.contacts = this.contactLines(formations);
       if (this.gl && !this.contextLost) this.drawGL(formations, opts);
       else if (this.troopContext) this.drawCanvasTroops(formations);
       this.drawOverlay(formations, selectedIds, opts);
@@ -3266,6 +3533,39 @@ window.battleFor = function (battle, side) {
       ctx.restore();
     }
 
+    // Where two enemy formations overlap, both stop at a shared line through the middle of the overlap.
+    // Returns id -> up to three lines, each [nx, ny, distance from the formation's centre].
+    contactLines(formations) {
+      const lines = new Map(), boxes = [];
+      for (const f of formations) {
+        if (!(f.count > 0) || f.fled || f.away || f.status === 'routing' || f.status === 'routed' || f.status === 'defeated') continue;
+        const a = f.angle || 0, c = Math.cos(a), s = Math.sin(a);
+        boxes.push({f, x: f.x, y: f.y, axes: [[c, s, (f.depth || 60) / 2], [-s, c, (f.width || 100) / 2]]});
+      }
+      const radius = (b, nx, ny) => Math.abs(nx * b.axes[0][0] + ny * b.axes[0][1]) * b.axes[0][2] + Math.abs(nx * b.axes[1][0] + ny * b.axes[1][1]) * b.axes[1][2];
+      const add = (id, line) => { const list = lines.get(id); if (list) list.push(line); else lines.set(id, [line]); };
+      for (let i = 0; i < boxes.length; i++) {
+        for (let j = i + 1; j < boxes.length; j++) {
+          const a = boxes[i], b = boxes[j];
+          if (a.f.team === b.f.team) continue;
+          const dx = b.x - a.x, dy = b.y - a.y;
+          let best = null;
+          for (const axis of [a.axes[0], a.axes[1], b.axes[0], b.axes[1]]) {
+            const along = dx * axis[0] + dy * axis[1], ra = radius(a, axis[0], axis[1]), rb = radius(b, axis[0], axis[1]);
+            const overlap = ra + rb - Math.abs(along);
+            if (overlap <= -CONTACT_GAP) { best = null; break; }
+            if (!best || overlap < best.overlap) best = {overlap, sign: along < 0 ? -1 : 1, nx: axis[0], ny: axis[1], ra, rb};
+          }
+          if (!best) continue;
+          const nx = best.nx * best.sign, ny = best.ny * best.sign;
+          add(a.f.id, [nx, ny, best.ra - best.overlap / 2, best.overlap]);
+          add(b.f.id, [-nx, -ny, best.rb - best.overlap / 2, best.overlap]);
+        }
+      }
+      for (const list of lines.values()) if (list.length > 3) { list.sort((p, q) => q[3] - p[3]); list.length = 3; }
+      return lines;
+    }
+
     drawGL(formations, opts) {
       const gl = this.gl;
       const u = this.uniforms;
@@ -3286,7 +3586,7 @@ window.battleFor = function (battle, side) {
         const batch = this.batches.get(f.id);
         if (!batch) continue;
         const count = clamp(Math.floor(f.count || 0), 0, batch.initial);
-        if (!count || f.fled) continue;
+        if (!count || f.fled || f.away) continue;
         const width = f.width || 100;
         const depth = f.depth || 60;
         const routing = f.status === 'routing' || f.status === 'routed';
@@ -3307,6 +3607,13 @@ window.battleFor = function (battle, side) {
           const turn = f.foeAngle - (f.angle || 0);
           reach = Math.abs(Math.cos(turn)) * depth / 2 + Math.abs(Math.sin(turn)) * width / 2;
         }
+        const touching = this.contacts && this.contacts.get(f.id);
+        if (touching) {
+          const packed = this.contactBuffer || (this.contactBuffer = new Float32Array(9));
+          packed.set(NO_CONTACT);
+          touching.forEach((line, i) => { packed[i * 3] = line[0]; packed[i * 3 + 1] = line[1]; packed[i * 3 + 2] = line[2]; });
+          gl.uniform3fv(u.contact, packed);
+        } else gl.uniform3fv(u.contact, NO_CONTACT);
         gl.uniform2f(u.position, f.x, f.y);
         gl.uniform2f(u.extent, width, depth);
         gl.uniform2f(u.rotation, Math.cos(angle), Math.sin(angle));
@@ -3456,7 +3763,7 @@ window.battleFor = function (battle, side) {
         const batch = this.batches.get(f.id);
         if (!batch) continue;
         const count = clamp(Math.floor(f.count || 0), 0, batch.initial);
-        if (!count || f.fled) continue;
+        if (!count || f.fled || f.away) continue;
         const width = f.width || 100;
         const depth = f.depth || 60;
         const spacing = Math.sqrt(width * depth / Math.max(1, batch.initial));
@@ -3499,6 +3806,15 @@ window.battleFor = function (battle, side) {
           batch.tileCount = count;
         }
         ctx.save();
+        // The cached regiment cannot crowd up, so the fallback simply cuts it off at each line of contact.
+        for (const line of (this.contacts && this.contacts.get(f.id)) || []) {
+          const far = (width + depth) * this.scale + 40, d = line[2] * this.scale + 1;
+          const ex = position.x + line[0] * d, ey = position.y + line[1] * d, tx = -line[1] * far, ty = line[0] * far;
+          ctx.beginPath();
+          ctx.moveTo(ex + tx, ey + ty); ctx.lineTo(ex - tx, ey - ty);
+          ctx.lineTo(ex - tx - line[0] * far * 2, ey - ty - line[1] * far * 2); ctx.lineTo(ex + tx - line[0] * far * 2, ey + ty - line[1] * far * 2);
+          ctx.closePath(); ctx.clip();
+        }
         ctx.translate(position.x, position.y);
         ctx.rotate((f.angle || 0) + Math.PI / 2);
         ctx.scale(this.scale, this.scale);
@@ -3537,7 +3853,7 @@ window.battleFor = function (battle, side) {
       };
       const rand = (seed, i) => { const v = Math.sin(seed * 12.9898 + i * 78.233) * 43758.5453; return v - Math.floor(v); };
       for (const f of formations) {
-        if (!(f.count > 0) || f.fled) continue;
+        if (!(f.count > 0) || f.fled || f.away) continue;
         if (!opts.paused && ['moving', 'charging', 'routing'].includes(f.status)) {
           const horse = f.type === 'cavalry', fast = f.status !== 'moving';
           const cos = Math.cos(f.angle), sin = Math.sin(f.angle), puffs = horse && fast ? 3 : 2;
@@ -3690,7 +4006,25 @@ window.battleFor = function (battle, side) {
       ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
       ctx.globalAlpha = 1;
       ctx.clearRect(0, 0, this.width, this.height);
-      const present = f => f.count > 0 && !f.fled;
+      const present = f => f.count > 0 && !f.fled && !f.away;
+
+      // Sharpened stakes stay in the ground where the archers planted them.
+      for (const f of formations) {
+        if (!f.stakes || !Number.isFinite(f.stakeX)) continue;
+        const fx = Math.cos(f.stakeAngle), fy = Math.sin(f.stakeAngle), reach = f.depth / 2 + 7, half = f.width / 2 + 4;
+        const n = clamp(Math.round(f.width / 9), 5, 40), len = clamp(8 * scale, 3, 13);
+        ctx.save(); ctx.lineCap = 'round'; ctx.globalAlpha = f.staked ? 1 : .55;
+        for (const [color, width] of [['rgba(24,18,10,.8)', 3], ['#c9ae7c', 1.3]]) {
+          ctx.strokeStyle = color; ctx.lineWidth = width; ctx.beginPath();
+          for (let i = 0; i < n; i++) {
+            const across = -half + (i + .5) * (2 * half / n);
+            const p = this.worldToScreen(f.stakeX + fx * reach - fy * across, f.stakeY + fy * reach + fx * across);
+            ctx.moveTo(p.x - fx * len * .25, p.y - fy * len * .25); ctx.lineTo(p.x + fx * len * .75, p.y + fy * len * .75);
+          }
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
 
       const goal = opts.objective;
       if (goal) {
@@ -3728,7 +4062,7 @@ window.battleFor = function (battle, side) {
         const label = opts.deployLabel || 'DEPLOYMENT ZONE';
         ctx.font = '600 10px "Inter", "Segoe UI", Arial, sans-serif';
         const w = ctx.measureText(label).width + 18, south = zone.y0 > 600 || zone.y1 > 900;
-        const x = clamp((a.x + b.x) / 2, w / 2 + 8, this.width - w / 2 - 8), y = clamp(south ? b.y - 13 : a.y + 13, 14, this.height - 14);
+        const x = clamp(Math.min(a.x, b.x) + w / 2 + 10, w / 2 + 8, this.width - w / 2 - 8), y = clamp(south ? b.y - 13 : a.y + 13, 14, this.height - 14);
         ctx.fillStyle = 'rgba(16,20,18,.78)'; roundedRect(ctx, x - w / 2, y - 9, w, 18, 9); ctx.fill();
         ctx.fillStyle = '#f1ead3'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(label, x, y + .5);
         ctx.restore();
@@ -3973,7 +4307,7 @@ window.battleFor = function (battle, side) {
       ctx.fillStyle = 'rgba(8,12,8,.2)'; ctx.fillRect(0, 0, w, h);
       const sx = w / WORLD_W, sy = h / WORLD_H;
       for (const f of formations) {
-        if (!(f.count > 0) || f.fled) continue;
+        if (!(f.count > 0) || f.fled || f.away) continue;
         const bw = Math.max(6, (f.width || 100) * sx), bh = Math.max(3.5, (f.depth || 60) * sy);
         ctx.save(); ctx.translate(f.x * sx, f.y * sy); ctx.rotate((f.angle || 0) + Math.PI / 2);
         ctx.globalAlpha = f.status === 'routing' ? .5 : 1;
@@ -4256,7 +4590,8 @@ window.battleFor = function (battle, side) {
 
     // Battle reports from the engine: rout, rally, general, collapse, objective.
     event(type, ours) {
-      const name = {rout: 'rout', rally: 'rally', general: 'general', collapse: 'collapse', objective: 'objective'}[type];
+      // Reinforcements reaching the field sound like a rally: good news for one side, bad for the other.
+      const name = {rout: 'rout', rally: 'rally', arrive: 'rally', general: 'general', collapse: 'collapse', objective: 'objective'}[type];
       return name ? this.cue(name + (ours ? 'Ours' : 'Enemy')) : false;
     }
 
@@ -4400,8 +4735,9 @@ window.battleFor = function (battle, side) {
   let zoomPending = 1, zoomX = 0, zoomY = 0, panX = 0, panY = 0;
   const groups = new Map();
   const cardNodes = new Map();
-  const isViable = f => !!f && f.count > 0 && !['routing', 'defeated'].includes(f.status);
-  const isPresent = f => !!f && f.count > 0 && !f.fled && f.status !== 'defeated';
+  // A formation that is `away` has not reached the field yet.
+  const isViable = f => !!f && f.count > 0 && !f.away && !['routing', 'defeated'].includes(f.status);
+  const isPresent = f => !!f && f.count > 0 && !f.away && !f.fled && f.status !== 'defeated';
   const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 
   function currentFormations() {
@@ -4466,6 +4802,10 @@ window.battleFor = function (battle, side) {
       else if (e.type === 'general') feed(ours ? `${e.name} has broken. Your army loses heart.` : `${e.name} has broken. The ${scenario.enemy} army wavers.`, ours ? 'bad' : 'key');
       else if (e.type === 'rally') feed(ours ? `${e.name} has rallied.` : `${scenario.enemy}: ${e.name} has rallied.`, ours ? 'good' : 'bad');
       else if (e.type === 'collapse') feed(ours ? 'Your army is collapsing.' : `The ${scenario.enemy} army is collapsing. Press them.`, ours ? 'bad' : 'key');
+      else if (e.type === 'arrive') {
+        feed(ours ? `${e.name} has reached the field. Give it orders.` : `${scenario.enemy}: ${e.name} has reached the field.`, ours ? 'good' : 'bad');
+        if (ours) toast(`${e.name} has arrived. Select it and give it orders.`);
+      }
       else if (e.type === 'objective') feed(ours ? `${e.name} is yours. The enemy is shaken.` : `${e.name} is lost.`, ours ? 'key' : 'bad');
     }
     if (events.length) lastEvent = events[events.length - 1];
@@ -4480,6 +4820,7 @@ window.battleFor = function (battle, side) {
       button.querySelector('.unit-name').textContent = f.name;
       button.addEventListener('click', event => {
         if (replayMode) return;
+        if (f.away) { toast(`${f.name} reaches the field at ${clock(f.arrives)}.`); return; }
         if (!isViable(f)) { toast('This formation has left the fight.'); return; }
         selectIds([f.id], event.shiftKey || event.metaKey || event.ctrlKey);
       });
@@ -4741,7 +5082,7 @@ window.battleFor = function (battle, side) {
     $('result-kicker').textContent = won ? 'THE FIELD IS WON' : engine.winner === 'draw' ? 'NEITHER SIDE GIVES WAY' : 'THE FIELD FALLS SILENT';
     $('result-title').textContent = engine.winner === 'draw' ? 'A hard-fought draw' : !won ? 'Your army retreats.'
       : ourShare < .12 ? 'A decisive victory.' : ourShare > theirShare ? 'A costly victory.' : 'The field is yours.';
-    $('result-description').textContent = `${stats.resultReason === 'time_limit' ? 'Time limit reached; remaining strength and held ground decide the field. ' : ''}${clock(engine.time)} on the field. ${format(stats.friendly)} of your ${format(stats.friendlyInitial)} soldiers survived, including those who retreated.`;
+    $('result-description').textContent = `${stats.resultReason !== 'time_limit' ? '' : ['agincourt', 'waterloo'].includes(scenario.id) ? (won ? 'The day ended with your line unbroken. ' : 'The day ended and their line still stood. ') : 'Time limit reached; remaining strength and held ground decide the field. '}${clock(engine.time)} on the field. ${format(stats.friendly)} of your ${format(stats.friendlyInitial)} soldiers survived, including those who retreated.`;
     const mine = engine.formations.filter(f => f.team === 0), foes = engine.formations.filter(f => f.team === 1);
     const best = mine.reduce((a, b) => (b.kills || 0) > (a.kills || 0) ? b : a, mine[0]);
     const broken = list => list.filter(f => !isViable(f)).length;
@@ -4795,14 +5136,14 @@ window.battleFor = function (battle, side) {
     for (const f of formations.filter(f => f.team === 0)) {
       const card = cardNodes.get(f.id), chosen = selected.has(f.id) && !replayMode, fighting = isViable(f);
       card.classList.toggle('selected', chosen);
-      card.classList.toggle('routing', f.status === 'routing'); card.classList.toggle('defeated', f.status === 'defeated');
+      card.classList.toggle('routing', f.status === 'routing'); card.classList.toggle('defeated', f.status === 'defeated'); card.classList.toggle('away', !!f.away);
       card.classList.toggle('engaged', fighting && !!f.engaged); card.classList.toggle('flanked', fighting && !!f.flanked);
       card.classList.toggle('shaken', f.morale < 55 && f.morale >= 32); card.classList.toggle('wavering', f.morale < 32);
       card.setAttribute('aria-pressed', String(chosen));
       card.setAttribute('aria-label', `${f.name}, ${format(f.count)} soldiers, ${f.status}, morale ${Math.round(f.morale)} percent`);
       card.title = `${f.name} · ${f.label || unitRole(f)}\nMorale ${Math.round(f.morale)}% · Cohesion ${Math.round(f.cohesion ?? 100)}% · Fatigue ${Math.round(f.fatigue || 0)}%\n${f.status} · ${f.terrain || 'Open ground'}\nShift-click to add to selection`;
       card.querySelector('.unit-count').textContent = format(f.count);
-      card.querySelector('.unit-status').textContent = f.status === 'defeated' ? (f.fled ? 'Fled' : 'Destroyed')
+      card.querySelector('.unit-status').textContent = f.away ? `Arrives ${clock(f.arrives)}` : f.status === 'defeated' ? (f.fled ? 'Fled' : 'Destroyed')
         : fighting && f.flanked ? (f.flanked > 1 ? 'Attacked in rear' : 'Flanked') : fighting && f.engaged ? 'Fighting' : f.status === 'holding' ? (f.label || unitRole(f)) : f.status;
       card.querySelector('.strength-track span').style.width = `${Math.max(0, Math.min(100, 100 * f.count / Math.max(1, f.initial)))}%`;
       card.querySelector('.morale-track span').style.width = `${Math.max(0, Math.min(100, f.morale))}%`;
@@ -4849,6 +5190,8 @@ window.battleFor = function (battle, side) {
       : fatigue > 60 ? 'Tired troops lose speed and fighting strength. Hold away from combat to recover.'
       : cohesion < 55 ? 'Ranks are disordered. Give this formation time to regroup.'
       : ranged.length && ranged.every(f => f.ammo <= 0) ? 'Ammunition is spent. Protect this formation or use it in close combat.'
+      : formations.some(f => f.stakes && !f.staked) ? 'These archers have left their stakes and cavalry can ride them down. March back to the stakes to stand behind them again.'
+      : formations.some(f => f.staked) ? 'Planted stakes stop a cavalry charge from the front. They stay behind if this formation moves.'
       : formations.some(f => f.stance === 'shieldwall') ? 'Shields locked: strong to the front and against arrows, but slow. The flanks stay exposed.'
       : formations.some(f => f.terrainType === 'forest') ? 'Woodland provides cover, but slows movement and disrupts cavalry.'
       : formations.some(f => f.type === 'artillery') ? 'Guns need a clear firing lane. Protect their crews from cavalry.'

@@ -356,6 +356,51 @@ try {
     scenario(1); assert.equal(api().coach, null); assert.equal($('coach').hidden, true); assert.notEqual(api().engine.difficulty, 'drill');
     document.querySelector('[data-speed="1"]').click();
   });
+  check('Six battles: reinforcements on a timetable, stakes, and dusk', () => {
+    assert.equal(BATTLES_COUNT, 6);
+    click('scenario-picker'); assert.equal(document.querySelectorAll('.scenario-option').length, 6);
+    assert.ok($('scenario-dialog').textContent.includes('Six turning points'));
+    // Waterloo as the Allies: three Prussian formations are still on the march.
+    document.querySelectorAll('.scenario-side')[5].click(); tick(.15);
+    let eng = api().engine; assert.equal(eng.scenarioId, 'waterloo'); assert.equal(api().side, 1); assert.equal($('friendly-label').textContent, 'ALLIES');
+    const late = eng.formations.filter(f => f.team === 0 && f.away); assert.equal(late.length, 3);
+    const card = id => document.querySelector(`.unit-card[data-id="${id}"]`);
+    for (const f of late) {
+      assert.ok(card(f.id).classList.contains('away'));
+      assert.equal(card(f.id).querySelector('.unit-status').textContent, `Arrives ${f.arrives === 150 ? '02:30' : '03:35'}`);
+    }
+    card(late[0].id).click(); assert.equal(api().selected.length, 0); assert.ok($('toast').textContent.includes('reaches the field at'));
+    click('select-all'); assert.equal(api().selected.length, 9, 'Only formations on the field can be selected');
+    assert.ok(late.every(f => !api().selected.includes(f.id)));
+    const strength = Number($('friendly-count').textContent.replace(/\D/g, ''));
+    assert.equal(strength, eng.formations.filter(f => f.team === 0).reduce((n, f) => n + f.count, 0), 'The army total counts the corps still marching');
+    document.querySelector('[data-speed="4"]').click(); click('play-button');
+    for (let i = 0; i < 400 && eng.time < 152 && !eng.winner; i++) tick(1);
+    assert.ok(eng.time >= 152 || eng.winner, 'The battle runs past the first arrival');
+    if (!eng.winner) {
+      const here = late.filter(f => f.arrives === 150);
+      assert.ok(here.every(f => !f.away && !card(f.id).classList.contains('away')));
+      assert.ok(here.every(f => !/Arrives/.test(card(f.id).querySelector('.unit-status').textContent)));
+      assert.ok($('event-feed').textContent.includes('has reached the field'), 'Arrivals are reported');
+      click('play-button'); card(here[0].id).click(); assert.equal(api().selected.join(','), String(here[0].id));
+      assert.ok(card(late.find(f => f.arrives === 215).id).classList.contains('away'));
+    } else click('result-reset');
+    document.querySelector('[data-speed="1"]').click();
+    // Agincourt: archers behind stakes, and advice that says when they have left them.
+    scenario(4); eng = api().engine; assert.equal(eng.scenarioId, 'agincourt'); assert.equal(api().side, 0);
+    const bow = eng.formations.find(f => f.stakes); assert.ok(bow.staked);
+    card(bow.id).click(); tick(.1); assert.ok($('condition-advice').textContent.includes('Planted stakes'));
+    eng.order([bow.id], bow.x, bow.y - 90); click('play-button');
+    for (let i = 0; i < 60 && bow.staked; i++) tick(1);
+    click('play-button'); tick(.2);
+    assert.equal(bow.staked, false); assert.ok($('condition-advice').textContent.includes('left their stakes'));
+    // Dusk at Agincourt: the French had to break the line and did not.
+    click('restart'); tick(.15); eng = api().engine; eng._ai = () => {}; eng.time = eng.timeLimit - 2;
+    click('play-button'); for (let i = 0; i < 20 && !eng.winner; i++) tick(1); tick(.3);
+    assert.equal(eng.winner, 'friendly'); assert.equal(eng.resultReason, 'time_limit');
+    assert.ok($('result-description').textContent.includes('The day ended with your line unbroken'));
+    click('result-reset');
+  });
   check('Battle reports and after-action card', () => {
     scenario(0); const eng = api().engine; eng.charge(eng.formations.filter(f => f.team === 0).map(f => f.id));
     click('play-button');

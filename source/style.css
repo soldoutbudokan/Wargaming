@@ -186,6 +186,8 @@ select option { background: var(--panel-2); color: var(--ink); }
 .unit-card.routing { opacity: .62; }
 .unit-card.routing .unit-status { color: var(--bad); }
 .unit-card.defeated { opacity: .32; }
+.unit-card.away { opacity: .5; border-style: dashed; }
+.unit-card.away .unit-status { color: var(--gold); }
 .unit-card.general .unit-name::before { content: "★ "; color: var(--gold); }
 .unit-card .group-tag { position: absolute; top: -5px; right: -4px; min-width: 15px; height: 15px; padding: 0 3px; border-radius: 4px; background: var(--gold); color: var(--gold-ink); font: 700 10px/15px var(--sans); text-align: center; }
 .detail-panel { border-left: 1px solid var(--line); padding-left: 12px; min-width: 0; }
@@ -239,6 +241,9 @@ dialog a { color: var(--gold); }
 .scenario-art { display: grid; place-items: center; height: 84px; background: linear-gradient(135deg, #3a4630, #252b22); font: 40px var(--serif); color: rgba(217, 182, 98, .75); }
 .scenario-card:nth-child(2) .scenario-art { background: linear-gradient(135deg, #36502f, #1f2a22); }
 .scenario-card:nth-child(3) .scenario-art { background: linear-gradient(135deg, #4a5560, #23282e); }
+.scenario-card:nth-child(4) .scenario-art { background: linear-gradient(135deg, #6a4a2a, #2a2018); }
+.scenario-card:nth-child(5) .scenario-art { background: linear-gradient(135deg, #4a4a2c, #23221a); }
+.scenario-card:nth-child(6) .scenario-art { background: linear-gradient(135deg, #2f4a5a, #1c262c); }
 .scenario-copy { padding: 11px 12px 12px; display: flex; flex-direction: column; gap: 3px; }
 .scenario-copy small { font: 600 9.5px var(--sans); letter-spacing: .12em; color: var(--muted); }
 .scenario-copy h3 { margin: 0; font-size: 22px; }
